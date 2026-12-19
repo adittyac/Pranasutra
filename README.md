@@ -1,0 +1,46 @@
+# Care Connect – Smart Health Camp Management (MERN)
+
+Healthier Communities, Brighter Tomorrows. Three separate portals (patient, doctor, administrator) with AI support and layered security.
+
+## Run locally
+Prerequisites: Node 18+ and MongoDB (local or Atlas).
+
+```bash
+# 1) Backend
+cd server && npm install
+cp .env.example .env
+#   set SESSION_SECRET (32+ random chars) and FIELD_ENC_KEY:
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # paste as FIELD_ENC_KEY
+npm run seed          # fictional demo data (refuses to run in production)
+npm run dev           # http://localhost:5000
+
+# 2) Frontend (new terminal)
+cd client && npm install && npm run dev      # http://localhost:5173
+```
+Demo accounts after `npm run seed` (password `Demo@Passw0rd#26`):
+`patient@careconnect.test`, `asha@careconnect.test` (doctor), `admin@careconnect.test`.
+Doctors and admins are sent through authenticator-app setup at first login (type the setup key into Google/Microsoft Authenticator).
+
+Real staff accounts: `ADMIN_EMAIL=you@x.com ADMIN_PASSWORD='Strong#Pass2026x' npm run create-admin` (once only), then create doctors from the admin portal (Doctors tab) or `npm run create-doctor`. Lost authenticator: `npm run reset-mfa -- --email dr@x.com`.
+
+## Portals and processes
+**Patient** – register (privacy consent) > log in > Overview, Book appointment (camp > doctor > date > free slot), My appointments (reschedule/cancel), Prescriptions (print, optional AI plain-language explanation), Medical history timeline, Digital health card, Notifications, Profile (allergies, conditions, emergency contact), Security.
+**Doctor** – created by admin > temporary password > forced new password > forced authenticator setup > today's queue > History (allergies, conditions, past prescriptions, optional AI summary) > Consult (diagnosis, medicines, automatic allergy safety alert) > Save and finalize > patient is notified.
+**Administrator** – forced authenticator setup > Overview (KPIs, 7-day chart, AI insights on aggregate numbers) > Camps > Doctors (create with one-time temp password, activate/deactivate) > Inventory (batches, in/out with reasons, low-stock/expiry flags) > Security & audit (tamper check, CSV export without patient names). No access to medical records.
+**AI assistant** (every portal, role-aware chat; plus prescription explain, doctor history summary, admin insights). Runs only on the server. Disabled until `ANTHROPIC_API_KEY` is set. Health details are sent to the AI provider only if `AI_ALLOW_PHI=true` AND the user confirms each time; chat text is redacted for emails/phone numbers, conversations are not stored, and the audit log records only that AI was used.
+
+## Security controls
+Passwords: argon2id, 12+ chars, lockout (5 fails/15 min), rate limits, generic errors, timing equalisation.
+Sessions: HttpOnly + SameSite=Strict cookies, MongoDB-backed, 30 min rolling, regenerated on login/password change, revoked on deactivation, "sign out of all devices", client idle logout at 15 min, no tokens in localStorage.
+MFA: TOTP mandatory for doctors and admins, replay-protected.
+Access control: deny by default, role checks plus ownership inside every query (IDOR-safe), doctors see only patients they have an appointment with, admins have no clinical access, strict Zod schemas (mass-assignment safe), NoSQL operator stripping, Origin check (CSRF).
+Data: AES-256-GCM field encryption for diagnoses, advice, visit reasons, address, allergies, conditions, emergency contact and MFA secrets; hash-chained append-only audit log with integrity check; secrets validated at startup (refuses weak/missing keys in production); helmet + CSP, no-store caching, 10 kb body limit, CSV formula-injection guard.
+Integrity: unique index blocks double booking; atomic stock updates never go negative or dispense expired batches.
+
+## Verification status (honest)
+- Tested: the AES-GCM encryption round trip and tamper detection, and TOTP (RFC 6238 test vector, replay and wrong-code rejection) pass in a standalone Node test.
+- Syntax-checked only: all server files (`node --check`) and all client files (esbuild). The full app has NOT been run end-to-end and `npm run build` has not been run: the build environment had no npm registry or MongoDB access. The 3D hero has not been viewed in a browser. Expect to fix small issues on first run.
+- Not independently security-reviewed or penetration-tested.
+
+## Not built yet
+Email delivery (invitations, password reset, reminders), email verification, patient MFA, file uploads (lab reports), full camp edit/cancel, medicine-to-prescription linking, QR code on the health card, multi-language, installable PWA, automated test suite, Docker/CI, database-level audit immutability (the app blocks edits; use a restricted DB user in production). Do not store real patient data until these and a professional security review are done. Keep `FIELD_ENC_KEY` backed up separately from the database.

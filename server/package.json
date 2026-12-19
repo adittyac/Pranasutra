@@ -1,0 +1,25 @@
+{
+  "name": "care-connect-server",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "create-admin": "node scripts/createAdmin.js",
+    "create-doctor": "node scripts/createDoctor.js",
+    "seed": "node scripts/seed.js",
+    "reset-mfa": "node scripts/resetMfa.js"
+  },
+  "dependencies": {
+    "argon2": "^0.40.3",
+    "connect-mongo": "^5.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "express-session": "^1.18.0",
+    "helmet": "^7.1.0",
+    "mongoose": "^8.5.0",
+    "zod": "^3.23.8"
+  }
+}
