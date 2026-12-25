@@ -21,12 +21,28 @@ Demo accounts after `npm run seed` (password `Demo@Passw0rd#26`):
 `patient@careconnect.test`, `asha@careconnect.test` (doctor), `admin@careconnect.test`.
 Doctors and admins are sent through authenticator-app setup at first login (type the setup key into Google/Microsoft Authenticator).
 
+## Deployable website sample
+Production builds and container deployment are available for both portals:
+
+```bash
+npm run deploy:check
+docker compose up --build
+```
+
+- Public website and API: `http://localhost:5000`
+- Dedicated admin website and API: `http://localhost:5001`
+- MongoDB: `mongodb://localhost:27017`
+
+Set `FIELD_ENC_KEY`, `PUBLIC_SESSION_SECRET`, `ADMIN_SESSION_SECRET`, `ADMIN_OWNER_EMAIL`, and Google OAuth variables before a real deployment. The public and admin services share MongoDB and `FIELD_ENC_KEY` but use separate session secrets.
+
 Real staff accounts: `ADMIN_EMAIL=you@x.com ADMIN_PASSWORD='Strong#Pass2026x' npm run create-admin` (once only), then create doctors from the admin portal (Doctors tab) or `npm run create-doctor`. Lost authenticator: `npm run reset-mfa -- --email dr@x.com`.
 
 ## Portals and processes
 **Patient** – register (privacy consent) > log in > Overview, Book appointment (camp > doctor > date > free slot), My appointments (reschedule/cancel), Prescriptions (print, optional AI plain-language explanation), Medical history timeline, Digital health card, Notifications, Profile (allergies, conditions, emergency contact), Security.
 **Doctor** – created by admin > temporary password > forced new password > forced authenticator setup > today's queue > History (allergies, conditions, past prescriptions, optional AI summary) > Consult (diagnosis, medicines, automatic allergy safety alert) > Save and finalize > patient is notified.
 **Administrator** – forced authenticator setup > Overview (KPIs, 7-day chart, AI insights on aggregate numbers) > Camps > Doctors (create with one-time temp password, activate/deactivate) > Inventory (batches, in/out with reasons, low-stock/expiry flags) > Security & audit (tamper check, CSV export without patient names). No access to medical records.
+**Dedicated admin deployment** – Render defines a separate `pranasutra-admin` web service with its own UI, API process, session cookie, and Google OAuth callback. Configure `ADMIN_OWNER_EMAIL` on both services; the admin service additionally needs `ADMIN_ONLY_MODE=true`, its own `CLIENT_ORIGIN`, and `ADMIN_GOOGLE_CALLBACK_URL`. Add both OAuth callback URLs to the Google OAuth client. The owner signs in with Google and can grant/revoke friends' verified Google emails under Admin Access; each admin must enroll TOTP. Share the exact same `MONGO_URI` and `FIELD_ENC_KEY` between services, but use separate `SESSION_SECRET` values. The public service denies admin logins/API operations when `ADMIN_OWNER_EMAIL` is set.
+For local work, build the separate UI with `npm run build:admin` and launch `npm run start:admin` with `ADMIN_ONLY_MODE=true`, `CLIENT_ORIGIN`, `ADMIN_OWNER_EMAIL`, `ADMIN_GOOGLE_CALLBACK_URL`, and Google OAuth credentials configured for the admin origin.
 **AI assistant** (every portal, role-aware chat; plus prescription explain, doctor history summary, admin insights). Runs only on the server. Disabled until `ANTHROPIC_API_KEY` is set. Health details are sent to the AI provider only if `AI_ALLOW_PHI=true` AND the user confirms each time; chat text is redacted for emails/phone numbers, conversations are not stored, and the audit log records only that AI was used.
 
 ## Security controls

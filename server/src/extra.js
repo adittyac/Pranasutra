@@ -4,11 +4,12 @@ import crypto from 'crypto';
 import argon2 from 'argon2';
 import rateLimit from 'express-rate-limit';
 import { env } from './config.js';
-import { User, Camp, Appointment, Prescription, AuditLog, Medicine, StockTransaction } from './models.js';
-import { requireAuth, requireRole, validate, audit, entryHash } from './middleware.js';
+import { AdminInvite, User, Camp, Appointment, Prescription, AuditLog, Medicine, StockTransaction } from './models.js';
+import { requireAdminOwner, requireAuth, requireRole, validate, audit, entryHash } from './middleware.js';
 import { newSecret, totpVerify } from './crypto.js';
 import { askAI, redact, aiProvider } from './services/aiService.js';
 import { mountGoogleAuth, googleConfigured } from './services/googleAuth.js';
+import { sendDoctorWelcomeEmail } from './services/emailService.js';
 
 const isId = (s) => /^[a-f\d]{24}$/.test(String(s));
 const nf = (res) => res.status(404).json({ success: false, message: 'Not found' });
@@ -123,12 +124,57 @@ export function mount(app, { ok, authLimiter }) {
 
   // ---------- ADMIN ----------
   const admin = [requireAuth, requireRole('admin')];
+  app.get('/api/admin/access', ...admin, requireAdminOwner, async (_req, res, next) => {
+    try { ok(res, await AdminInvite.find().select('email isActive createdAt').sort('email')); } catch (e) { next(e); }
+  });
+  app.post('/api/admin/access', ...admin, requireAdminOwner, validate(z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict()), async (req, res, next) => {
+    try {
+      const email = req.body.email;
+      if (email === env.ADMIN_OWNER_EMAIL) return res.status(400).json({ success: false, message: 'The owner already has access' });
+      const existing = await User.findOne({ email }).select('role');
+      if (existing && existing.role !== 'admin') {
+        return res.status(409).json({ success: false, message: 'That email already belongs to a non-admin account' });
+      }
+      const invite = await AdminInvite.findOneAndUpdate(
+        { email },
+        { $set: { isActive: true, invitedBy: req.session.userId } },
+        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+      ).select('email isActive createdAt');
+      if (existing) await User.updateOne({ _id: existing._id }, { $set: { isActive: true }, $inc: { tokenVersion: 1 } });
+      await audit(req, 'admin.access-grant', email);
+      ok(res, invite, 'Google account authorized', 201);
+    } catch (e) { next(e); }
+  });
+  app.delete('/api/admin/access/:id', ...admin, requireAdminOwner, async (req, res, next) => {
+    try {
+      if (!isId(req.params.id)) return nf(res);
+      const invite = await AdminInvite.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true }).select('email isActive');
+      if (!invite) return nf(res);
+      await User.updateOne({ email: invite.email, role: 'admin' }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
+      await audit(req, 'admin.access-revoke', invite.email);
+      ok(res, invite, 'Admin access revoked');
+    } catch (e) { next(e); }
+  });
   app.post('/api/admin/doctors', ...admin, validate(z.object({ name: z.string().min(2).max(100), email: z.string().email().max(254), specialization: z.string().min(2).max(80) }).strict()), async (req, res, next) => {
     try {
       if (await User.exists({ email: req.body.email.toLowerCase() })) return res.status(409).json({ success: false, message: 'An account with this email already exists' });
       const temp = crypto.randomBytes(12).toString('base64url') + 'aA1!'; // shown once, never stored in plaintext or logged
       const d = await User.create({ ...req.body, role: 'doctor', mustChangePassword: true, passwordHash: await argon2.hash(temp, { type: argon2.argon2id }) });
-      await audit(req, 'doctor.create', d.id); ok(res, { id: d.id, email: d.email, tempPassword: temp }, 'Doctor created', 201);
+      let emailSent = false;
+      let emailError = '';
+      try {
+        await sendDoctorWelcomeEmail({
+          name: d.name,
+          email: d.email,
+          temporaryPassword: temp,
+          loginUrl: `${env.CLIENT_ORIGIN}/doctor/login`,
+        });
+        emailSent = true;
+      } catch (e) {
+        emailError = e.message;
+      }
+      await audit(req, 'doctor.create', d.id);
+      ok(res, { id: d.id, email: d.email, tempPassword: temp, emailSent, emailError }, 'Doctor created', 201);
     } catch (e) { next(e); }
   });
   app.post('/api/admin/doctors/:id/reset-mfa', ...admin, async (req, res, next) => {

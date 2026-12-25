@@ -6,9 +6,13 @@
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "build": "npm --prefix client run build",
+    "build:admin": "npm --prefix client run build:admin",
     "start": "npm --prefix server run start",
+    "start:admin": "npm --prefix server run start:admin",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
+    "dev:admin": "npm --prefix client run dev -- --config vite.admin.config.js",
+    "deploy:check": "npm run build && npm run build:admin",
     "seed": "npm --prefix server run seed",
     "create-admin": "npm --prefix server run create-admin",
     "reset-mfa": "npm --prefix server run reset-mfa"

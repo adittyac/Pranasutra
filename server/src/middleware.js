@@ -1,5 +1,5 @@
 import { ZodError } from 'zod';
-import { AuditLog, User } from './models.js';
+import { AdminInvite, AuditLog, User } from './models.js';
 import { sha256, hmacSha256 } from './crypto.js';
 import { env } from './config.js';
 
@@ -67,12 +67,45 @@ export const requireAuth = async (req, res, next) => {
   next();
 };
 
-export const requireRole = (...roles) => (req, res, next) => {
+export const requireRole = (...roles) => async (req, res, next) => {
   if (!roles.includes(req.session.role)) {
     audit(req, 'authz.denied', req.originalUrl, 'failure');
     return res.status(403).json({ success: false, message: 'Forbidden' });
   }
+  if (roles.includes('admin') && env.ADMIN_OWNER_EMAIL) {
+    try {
+      if (!env.ADMIN_ONLY_MODE) {
+        audit(req, 'authz.admin-isolated', req.originalUrl, 'failure');
+        return res.status(403).json({ success: false, message: 'Administrator access is available only through the dedicated admin portal' });
+      }
+      const user = await User.findById(req.session.userId).select('email');
+      const email = user?.email?.toLowerCase();
+      const allowed = email === env.ADMIN_OWNER_EMAIL || await AdminInvite.exists({ email, isActive: true });
+      if (!allowed) {
+        audit(req, 'authz.denied', req.originalUrl, 'failure');
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
+    } catch (e) {
+      return next(e);
+    }
+  }
   next();
+};
+
+export const requireAdminOwner = async (req, res, next) => {
+  if (!env.ADMIN_OWNER_EMAIL || !env.ADMIN_ONLY_MODE) {
+    return res.status(403).json({ success: false, message: 'Owner access is not configured' });
+  }
+  try {
+    const user = await User.findById(req.session.userId).select('email');
+    if (user?.email?.toLowerCase() !== env.ADMIN_OWNER_EMAIL) {
+      audit(req, 'authz.owner-denied', req.originalUrl, 'failure');
+      return res.status(403).json({ success: false, message: 'Owner access required' });
+    }
+    next();
+  } catch (e) {
+    next(e);
+  }
 };
 
 // CSRF defence: SameSite=Strict cookie + Origin/Referer check on state-changing requests

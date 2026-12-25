@@ -1,0 +1,66 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+
+  public:
+    env_file:
+      - ./server/.env
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/pranasutra
+      CLIENT_ORIGIN: http://localhost:5000
+      SESSION_SECRET: ${PUBLIC_SESSION_SECRET:-public-session-secret-change-this-before-deployment-32chars}
+      FIELD_ENC_KEY: ${FIELD_ENC_KEY:-CgDlrj1JxaXKEsedqUAsW1+CfclOw2uEKAD9yZ74ctM=}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_ALLOW_PHI: "false"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${PUBLIC_GOOGLE_CALLBACK_URL:-http://localhost:5000/api/auth/google/callback}
+      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-owner@example.test}
+
+  admin:
+    env_file:
+      - ./server/.env
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    ports:
+      - "5001:5001"
+    environment:
+      NODE_ENV: production
+      PORT: 5001
+      MONGO_URI: mongodb://mongo:27017/pranasutra
+      CLIENT_ORIGIN: http://localhost:5001
+      ADMIN_ONLY_MODE: "true"
+      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-owner@example.test}
+      ADMIN_GOOGLE_CALLBACK_URL: ${ADMIN_GOOGLE_CALLBACK_URL:-http://localhost:5001/api/auth/google/callback}
+      SESSION_SECRET: ${ADMIN_SESSION_SECRET:-admin-session-secret-change-this-before-deployment-32chars}
+      FIELD_ENC_KEY: ${FIELD_ENC_KEY:-CgDlrj1JxaXKEsedqUAsW1+CfclOw2uEKAD9yZ74ctM=}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_ALLOW_PHI: "false"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+
+volumes:
+  mongo-data:

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtErr } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import AdminAccess from './AdminAccess.jsx';
 
 const TABS = [
   ['overview', 'Overview & Analytics'],
@@ -9,6 +10,7 @@ const TABS = [
   ['doctors', 'Doctors'],
   ['inventory', 'Medicine Inventory'],
   ['audit', 'Cybersecurity & Audit'],
+  ['access', 'Admin Access'],
 ];
 const day = (i) => new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10);
 
@@ -254,6 +256,10 @@ function Doctors() {
             Email: <b>{created.email}</b>
             <br />
             Temporary password: <span className="keybox" style={{ display: 'block', margin: '6px 0' }}>{created.tempPassword}</span>
+            <br />
+            {created.emailSent
+              ? <b>Invitation email sent.</b>
+              : <span className="err" role="alert">Invitation email not sent: {created.emailError || 'Email is not configured.'}</span>}
           </div>
         )}
         <p className="mut" style={{ fontSize: 13, marginTop: 10 }}>
@@ -547,7 +553,9 @@ function Audit() {
 export default function AdminDash() {
   const { user } = useAuth();
   const [tab, setTab] = useState('overview');
-  const View = { overview: Overview, camps: Camps, doctors: Doctors, inventory: Inventory, audit: Audit }[tab];
+  const tabs = user.isOwner ? TABS : TABS.filter(([key]) => key !== 'access');
+  const View = { overview: Overview, camps: Camps, doctors: Doctors, inventory: Inventory, audit: Audit, access: AdminAccess }[tab];
+  const ActiveView = tabs.some(([key]) => key === tab) ? View : Overview;
 
   return (
     <div className="wrap dash pd">
@@ -561,7 +569,7 @@ export default function AdminDash() {
           </div>
         </div>
         <nav>
-          {TABS.map(([k, l]) => (
+          {tabs.map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {l}
             </button>
@@ -572,11 +580,11 @@ export default function AdminDash() {
 
       <section className="pmain">
         <div className="eyebrow">Operations &amp; Governance</div>
-        <h2 className="serif">{TABS.find((t) => t[0] === tab)[1]}</h2>
+        <h2 className="serif">{tabs.find((t) => t[0] === tab)[1]}</h2>
         <p className="mut" style={{ marginBottom: 16 }}>
           Strict clinical separation: administrators manage camps, doctor onboarding, medicine batches, and audit integrity without access to patient clinical notes.
         </p>
-        <View />
+        <ActiveView />
       </section>
     </div>
   );

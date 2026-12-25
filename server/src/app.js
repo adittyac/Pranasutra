@@ -45,7 +45,7 @@ app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '10kb' }));
 app.use(sanitize);
 app.use(session({
-  name: 'cc.sid',
+  name: env.ADMIN_ONLY_MODE ? 'cc.admin.sid' : 'cc.sid',
   secret: env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
@@ -63,6 +63,19 @@ app.use((_req, res, next) => {
   next();
 });
 app.use(originCheck);
+
+if (env.ADMIN_ONLY_MODE) {
+  app.use('/api', (req, res, next) => {
+    const path = req.path;
+    const allowed =
+      (req.method === 'GET' && ['/health', '/auth/google/config', '/auth/google/start', '/auth/google/callback', '/auth/me', '/camps', '/ai/status'].includes(path)) ||
+      (req.method === 'POST' && ['/auth/login', '/auth/google/start', '/auth/logout', '/auth/logout-all', '/auth/change-password', '/auth/mfa/setup', '/auth/mfa/enable', '/ai/chat'].includes(path)) ||
+      path.startsWith('/admin/') ||
+      (req.method === 'POST' && path === '/ai/admin/insights');
+    if (allowed) return next();
+    return res.status(404).json({ success: false, message: 'Not found' });
+  });
+}
 
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 250, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests' } });
 app.use('/api/', apiLimiter);
@@ -108,7 +121,7 @@ app.post('/api/auth/login', authLimiter, validate(z.object({ email: z.string().t
       await audit(req, 'auth.login', user?.id || 'unknown', 'failure');
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     };
-    if (!user || !user.isActive || locked || !user.passwordHash || !valid) return fail();
+    if (!user || !user.isActive || locked || !user.passwordHash || !valid || (env.ADMIN_OWNER_EMAIL && env.ADMIN_ONLY_MODE === false && user.role === 'admin')) return fail();
     let step = null;
     if (user.mfaEnabled) {
       if (!req.body.code) return ok(res, { mfaRequired: true }, 'Authenticator code required');
@@ -139,7 +152,7 @@ app.post('/api/auth/logout', requireAuth, (req, res) => {
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   const u = await User.findById(req.session.userId).select('name email role patientId mustChangePassword mfaEnabled');
-  ok(res, u);
+  ok(res, { ...u.toJSON(), isOwner: Boolean(env.ADMIN_OWNER_EMAIL && u.email.toLowerCase() === env.ADMIN_OWNER_EMAIL) });
 });
 
 app.post('/api/auth/change-password', requireAuth, authLimiter, validate(z.object({ currentPassword: z.string().max(128), newPassword: password }).strict()), async (req, res, next) => {
@@ -363,11 +376,12 @@ mount(app, { ok, authLimiter });
 // Serve built React frontend in production (single-origin deployment)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../../client/dist');
-if (isProd && fs.existsSync(distDir)) {
-  app.use(express.static(distDir, { maxAge: '1d', index: false }));
+const frontendDir = env.ADMIN_ONLY_MODE ? path.resolve(__dirname, '../../client/dist-admin') : distDir;
+if (isProd && fs.existsSync(frontendDir)) {
+  app.use(express.static(frontendDir, { maxAge: '1d', index: false }));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
-    res.sendFile(path.join(distDir, 'index.html'));
+    res.sendFile(path.join(frontendDir, env.ADMIN_ONLY_MODE ? 'admin.html' : 'index.html'));
   });
 }
 

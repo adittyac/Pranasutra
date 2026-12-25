@@ -16,6 +16,11 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().optional(),
+  ADMIN_ONLY_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  ADMIN_OWNER_EMAIL: z.string().email().optional().transform((v) => v?.trim().toLowerCase()),
+  ADMIN_GOOGLE_CALLBACK_URL: z.string().url().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -25,6 +30,14 @@ if (!parsed.success) {
 }
 if (parsed.data.NODE_ENV === 'production' && parsed.data.SESSION_SECRET.startsWith('replace')) {
   console.error('Refusing to start in production with the example secret.');
+  process.exit(1);
+}
+if (parsed.data.NODE_ENV === 'production' && !parsed.data.ADMIN_OWNER_EMAIL) {
+  console.error('ADMIN_OWNER_EMAIL must be configured in production.');
+  process.exit(1);
+}
+if (parsed.data.ADMIN_ONLY_MODE && (!parsed.data.ADMIN_OWNER_EMAIL || !parsed.data.ADMIN_GOOGLE_CALLBACK_URL || !parsed.data.GOOGLE_CLIENT_ID || !parsed.data.GOOGLE_CLIENT_SECRET)) {
+  console.error('ADMIN_ONLY_MODE requires ADMIN_OWNER_EMAIL, ADMIN_GOOGLE_CALLBACK_URL, GOOGLE_CLIENT_ID, and GOOGLE_CLIENT_SECRET.');
   process.exit(1);
 }
 export const env = parsed.data;

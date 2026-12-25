@@ -29,3 +29,39 @@ services:
         sync: false
       - key: GOOGLE_CALLBACK_URL
         sync: false
+      - key: ADMIN_OWNER_EMAIL
+        sync: false
+  - type: web
+    name: pranasutra-admin
+    runtime: node
+    plan: free
+    buildCommand: npm run install:all && npm run build:admin
+    startCommand: npm run start:admin
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_ONLY_MODE
+        value: "true"
+      - key: MONGO_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: ADMIN_OWNER_EMAIL
+        sync: false
+      - key: ADMIN_GOOGLE_CALLBACK_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: FIELD_ENC_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: AI_ALLOW_PHI
+        value: "false"

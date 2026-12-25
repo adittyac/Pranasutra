@@ -84,6 +84,12 @@ auditSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'f
 auditSchema.pre('save', function (next) { if (!this.isNew) return next(new Error('Audit log is append-only')); next(); });
 
 export const User = model('User', userSchema);
+const adminInviteSchema = new Schema({
+  email: { type: String, required: true, lowercase: true, trim: true, unique: true },
+  invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  isActive: { type: Boolean, default: true },
+}, { timestamps: true });
+export const AdminInvite = model('AdminInvite', adminInviteSchema);
 export const Camp = model('Camp', campSchema);
 export const Appointment = model('Appointment', appointmentSchema);
 export const Prescription = model('Prescription', prescriptionSchema);
