@@ -4,7 +4,7 @@
   "private": true,
   "description": "Prāṇasūtra — Connected Healthcare & Community Health Camp Platform",
   "scripts": {
-    "install:all": "npm --prefix server install && npm --prefix client install",
+    "install:all": "npm --prefix server ci --omit=dev && npm --prefix client ci --include=dev",
     "build": "npm --prefix client run build",
     "build:admin": "npm --prefix client run build:admin",
     "start": "npm --prefix server run start",
