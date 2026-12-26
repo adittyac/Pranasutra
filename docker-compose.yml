@@ -32,7 +32,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_CALLBACK_URL: ${PUBLIC_GOOGLE_CALLBACK_URL:-http://localhost:5000/api/auth/google/callback}
-      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-owner@example.test}
+      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-pranasutrathehealthcare@gmail.com}
 
   admin:
     env_file:
@@ -51,7 +51,7 @@ services:
       MONGO_URI: mongodb://mongo:27017/pranasutra
       CLIENT_ORIGIN: http://localhost:5001
       ADMIN_ONLY_MODE: "true"
-      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-owner@example.test}
+      ADMIN_OWNER_EMAIL: ${ADMIN_OWNER_EMAIL:-pranasutrathehealthcare@gmail.com}
       ADMIN_GOOGLE_CALLBACK_URL: ${ADMIN_GOOGLE_CALLBACK_URL:-http://localhost:5001/api/auth/google/callback}
       SESSION_SECRET: ${ADMIN_SESSION_SECRET:-admin-session-secret-change-this-before-deployment-32chars}
       FIELD_ENC_KEY: ${FIELD_ENC_KEY:-CgDlrj1JxaXKEsedqUAsW1+CfclOw2uEKAD9yZ74ctM=}

@@ -30,6 +30,8 @@ services:
       - key: GOOGLE_CALLBACK_URL
         sync: false
       - key: ADMIN_OWNER_EMAIL
+        value: pranasutrathehealthcare@gmail.com
+      - key: ADMIN_BOOTSTRAP_PASSWORD
         sync: false
   - type: web
     name: pranasutra-admin
@@ -48,7 +50,7 @@ services:
       - key: CLIENT_ORIGIN
         sync: false
       - key: ADMIN_OWNER_EMAIL
-        sync: false
+        value: pranasutrathehealthcare@gmail.com
       - key: ADMIN_GOOGLE_CALLBACK_URL
         sync: false
       - key: SESSION_SECRET
