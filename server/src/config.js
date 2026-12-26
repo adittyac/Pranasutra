@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const optStr = (s) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), s.optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(5000),
@@ -17,8 +19,8 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().optional(),
   ADMIN_ONLY_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  ADMIN_OWNER_EMAIL: z.string().email().optional().transform((v) => v?.trim().toLowerCase()),
-  ADMIN_GOOGLE_CALLBACK_URL: z.string().url().optional(),
+  ADMIN_OWNER_EMAIL: optStr(z.string().email()).transform((v) => v?.trim().toLowerCase()),
+  ADMIN_GOOGLE_CALLBACK_URL: optStr(z.string().url()),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
 });
