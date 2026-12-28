@@ -166,6 +166,7 @@ export function mount(app, { ok, authLimiter }) {
         await sendDoctorWelcomeEmail({
           name: d.name,
           email: d.email,
+          specialization: d.specialization,
           temporaryPassword: temp,
           loginUrl: `${env.CLIENT_ORIGIN}/doctor/login`,
         });

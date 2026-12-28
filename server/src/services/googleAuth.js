@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { env } from '../config.js';
 import { AdminInvite, User } from '../models.js';
 import { audit, uaFingerprint, validate } from '../middleware.js';
+import { sendPatientWelcomeEmail } from './emailService.js';
 
 export const googleConfigured = () => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 const callbackUrl = (mode = 'login') => mode === 'admin'
@@ -63,6 +64,7 @@ async function finishGoogleLogin(req, profile, mode) {
       role: 'patient',
     });
     await audit(req, 'auth.google-register', user.id);
+    sendPatientWelcomeEmail({ name: user.name, email: user.email, patientId: user.patientId }).catch(() => {});
   } else {
     if (!user.isActive) throw Object.assign(new Error('Account disabled'), { status: 403 });
     if (env.ADMIN_OWNER_EMAIL && user.role === 'admin') {

@@ -1,12 +1,84 @@
 import { env } from '../config.js';
 
-export async function sendDoctorWelcomeEmail({ name, email, temporaryPassword, loginUrl }) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
-    const err = new Error('Email is not configured. The doctor account was created, but no invitation was sent.');
-    err.status = 503;
-    throw err;
-  }
+const escapeHtml = (v) => String(v ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
 
+function renderEmailLayout({ preheader, eyebrow, heading, intro, bodyHtml, ctaLabel, ctaUrl, secondaryLabel, secondaryUrl }) {
+  const baseUrl = env.CLIENT_ORIGIN.replace(/\/+$/, '');
+  const logoUrl = `${baseUrl}/pranasutra-logo.png`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(heading)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAF9F6;color:#1F2937;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E2E8E0;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0B4F6C;padding:28px 32px;text-align:center;">
+              <img src="${escapeHtml(logoUrl)}" alt="Prāṇasūtra" width="64" height="50" style="display:block;margin:0 auto 12px;border:0;outline:none;" />
+              <div style="font-size:22px;font-weight:700;color:#FFFFFF;letter-spacing:0.3px;">Pr&#257;&#7751;as&#363;tra</div>
+              <div style="font-size:12px;color:#D6F5E8;margin-top:4px;letter-spacing:0.8px;text-transform:uppercase;">&#2346;&#2381;&#2352;&#2366;&#2339;&#2360;&#2370;&#2340;&#2381;&#2352; &bull; The Thread of Life</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#1B9E77 0%,#D4A017 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 24px;">
+              <div style="display:inline-block;background-color:#D6F5E8;color:#0B4F6C;font-size:11px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:14px;">
+                ${escapeHtml(eyebrow)}
+              </div>
+              <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#0B4F6C;font-weight:700;">
+                ${escapeHtml(heading)}
+              </h1>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#374151;">
+                ${escapeHtml(intro)}
+              </p>
+              ${bodyHtml}
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 12px;">
+                <tr>
+                  <td style="background-color:#1B9E77;border-radius:10px;">
+                    <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;">
+                      ${escapeHtml(ctaLabel)}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              ${secondaryUrl && secondaryLabel ? `
+              <p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#6B7280;">
+                <a href="${escapeHtml(secondaryUrl)}" style="color:#0B4F6C;text-decoration:underline;">${escapeHtml(secondaryLabel)}</a>
+              </p>` : ''}
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#FAF9F6;border-top:1px solid #E2E8E0;padding:18px 32px;text-align:center;">
+              <div style="font-size:12px;font-weight:600;color:#0B4F6C;letter-spacing:0.6px;">Connect &bull; Care &bull; Heal</div>
+              <div style="font-size:12px;color:#6B7280;margin-top:6px;">
+                Pr&#257;&#7751;as&#363;tra Community Healthcare &middot;
+                <a href="${escapeHtml(baseUrl)}" style="color:#1B9E77;text-decoration:none;">${escapeHtml(baseUrl)}</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+async function sendEmail({ to, subject, html, text }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -15,11 +87,156 @@ export async function sendDoctorWelcomeEmail({ name, email, temporaryPassword, l
     },
     body: JSON.stringify({
       from: env.EMAIL_FROM,
-      to: [email],
-      subject: 'Your Pranasutra doctor account',
-      text: `Hello ${name},\n\nYour Pranasutra doctor account is ready.\n\nEmail: ${email}\nTemporary password: ${temporaryPassword}\nSign in: ${loginUrl}\n\nYou must change this temporary password at first login and set up two-factor authentication before accessing the doctor portal.`,
+      to: [to],
+      subject,
+      html,
+      text,
     }),
     signal: AbortSignal.timeout(25000),
+  });
+  return response;
+}
+
+export async function sendPatientWelcomeEmail({ name, email, patientId }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+    console.warn('[EMAIL] Skipping patient welcome email: RESEND_API_KEY or EMAIL_FROM is not configured.');
+    return false;
+  }
+
+  const baseUrl = env.CLIENT_ORIGIN.replace(/\/+$/, '');
+  const portalUrl = `${baseUrl}/login/patient`;
+  const meaningUrl = `${baseUrl}/meaning`;
+  const safeName = escapeHtml(name || 'Friend');
+  const safeEmail = escapeHtml(email);
+  const safePid = patientId ? escapeHtml(patientId) : null;
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:1px solid #E2E8E0;border-radius:12px;padding:16px 20px;margin-bottom:20px;">
+      <tr>
+        <td style="font-size:13px;color:#4B5563;line-height:1.7;">
+          <div style="font-weight:700;color:#0B4F6C;margin-bottom:6px;">Your Patient Account Details</div>
+          <div><strong style="color:#1F2937;">Name:</strong> ${safeName}</div>
+          <div><strong style="color:#1F2937;">Email:</strong> ${safeEmail}</div>
+          ${safePid ? `<div><strong style="color:#1F2937;">Patient ID:</strong> <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#0B4F6C;font-weight:700;">${safePid}</span></div>` : ''}
+        </td>
+      </tr>
+    </table>
+    <div style="font-size:14px;line-height:1.65;color:#374151;">
+      <div style="font-weight:600;color:#0B4F6C;margin-bottom:8px;">What you can do on Pr&#257;&#7751;as&#363;tra:</div>
+      <ul style="margin:0;padding-left:18px;color:#374151;">
+        <li style="margin-bottom:6px;">Browse upcoming community health camps and book doctor slots in seconds.</li>
+        <li style="margin-bottom:6px;">View your encrypted digital prescriptions and visit history anytime.</li>
+        <li>Chat with <strong>Pr&#257;&#7751;a</strong>, our AI health guide, for camp and wellness guidance.</li>
+      </ul>
+    </div>`;
+
+  const html = renderEmailLayout({
+    preheader: `Welcome to Prāṇasūtra, ${name || 'Friend'}. Your patient portal is ready.`,
+    eyebrow: 'Patient Welcome',
+    heading: `Welcome to Prāṇasūtra, ${name || 'Friend'}`,
+    intro: 'Thank you for joining Prāṇasūtra — The Thread of Life. Your patient account is active and protected with end-to-end field encryption.',
+    bodyHtml,
+    ctaLabel: 'Open Patient Portal',
+    ctaUrl: portalUrl,
+    secondaryLabel: 'Discover the meaning behind Prāṇasūtra',
+    secondaryUrl: meaningUrl,
+  });
+
+  const text = [
+    `Welcome to Prāṇasūtra, ${name || 'Friend'}!`,
+    '',
+    'Your patient account is active and protected with end-to-end field encryption.',
+    `Email: ${email}`,
+    ...(patientId ? [`Patient ID: ${patientId}`] : []),
+    '',
+    `Open Patient Portal: ${portalUrl}`,
+    `Learn about our mission: ${meaningUrl}`,
+    '',
+    'Connect · Care · Heal — Prāṇasūtra',
+  ].join('\n');
+
+  try {
+    const response = await sendEmail({
+      to: email,
+      subject: 'Welcome to Prāṇasūtra — Your Patient Account Is Ready',
+      html,
+      text,
+    });
+    if (!response.ok) {
+      console.warn(`[EMAIL] Failed to send patient welcome email to ${email}: HTTP ${response.status}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(`[EMAIL] Error sending patient welcome email to ${email}:`, err.message);
+    return false;
+  }
+}
+
+export async function sendDoctorWelcomeEmail({ name, email, specialization, temporaryPassword, loginUrl }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+    const err = new Error('Email is not configured. The doctor account was created, but no invitation was sent.');
+    err.status = 503;
+    throw err;
+  }
+
+  const baseUrl = env.CLIENT_ORIGIN.replace(/\/+$/, '');
+  const portalUrl = loginUrl || `${baseUrl}/doctor/login`;
+  const safeName = escapeHtml(name);
+  const safeEmail = escapeHtml(email);
+  const safeSpec = specialization ? escapeHtml(specialization) : null;
+  const safePass = escapeHtml(temporaryPassword);
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:1px solid #D4A017;border-radius:12px;padding:18px 20px;margin-bottom:20px;">
+      <tr>
+        <td style="font-size:13.5px;color:#374151;line-height:1.75;">
+          <div style="font-weight:700;color:#0B4F6C;margin-bottom:8px;">Your Doctor Portal Credentials</div>
+          <div><strong style="color:#1F2937;">Doctor:</strong> Dr. ${safeName}</div>
+          ${safeSpec ? `<div><strong style="color:#1F2937;">Specialization:</strong> ${safeSpec}</div>` : ''}
+          <div><strong style="color:#1F2937;">Login Email:</strong> ${safeEmail}</div>
+          <div style="margin-top:8px;">
+            <strong style="color:#1F2937;">Unique Temporary Password:</strong><br />
+            <span style="display:inline-block;margin-top:4px;padding:8px 12px;background-color:#FFFFFF;border:1px dashed #0B4F6C;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;font-weight:700;color:#0B4F6C;letter-spacing:0.4px;">${safePass}</span>
+          </div>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0;font-size:13.5px;line-height:1.6;color:#4B5563;">
+      <strong style="color:#0B4F6C;">Security requirement:</strong> On your first sign-in, you will be required to <strong>change this temporary password</strong> to your own password and <strong>enable two-factor authentication (TOTP)</strong> before accessing patient records.
+    </p>`;
+
+  const html = renderEmailLayout({
+    preheader: `Your Prāṇasūtra doctor account is ready. Sign in and set your new password.`,
+    eyebrow: 'Doctor Invitation',
+    heading: `Welcome, Dr. ${name}`,
+    intro: 'An administrator has created your Prāṇasūtra Doctor Portal account. Use the unique temporary password below to sign in for the first time.',
+    bodyHtml,
+    ctaLabel: 'Sign In to Doctor Portal',
+    ctaUrl: portalUrl,
+    secondaryLabel: 'Visit Prāṇasūtra Home',
+    secondaryUrl: baseUrl,
+  });
+
+  const text = [
+    `Hello Dr. ${name},`,
+    '',
+    'Your Prāṇasūtra Doctor Portal account is ready.',
+    ...(specialization ? [`Specialization: ${specialization}`] : []),
+    `Email: ${email}`,
+    `Unique Temporary Password: ${temporaryPassword}`,
+    `Sign in: ${portalUrl}`,
+    '',
+    'You will be required to change this temporary password at first login and set up two-factor authentication (TOTP) before accessing the doctor portal.',
+    '',
+    'Connect · Care · Heal — Prāṇasūtra',
+  ].join('\n');
+
+  const response = await sendEmail({
+    to: email,
+    subject: 'Welcome to Prāṇasūtra — Your Doctor Portal Credentials',
+    html,
+    text,
   });
 
   if (!response.ok) {

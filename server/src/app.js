@@ -13,6 +13,7 @@ import { env } from './config.js';
 import { User, Camp, Appointment, AuditLog, Prescription, Notification } from './models.js';
 import { totpVerify } from './crypto.js';
 import { mount } from './extra.js';
+import { sendPatientWelcomeEmail } from './services/emailService.js';
 import { requireAuth, requireRole, originCheck, validate, errorHandler, sanitize, audit, uaFingerprint, SESSION_COOKIE, clinicDate } from './middleware.js';
 
 export const app = express();
@@ -102,6 +103,7 @@ app.post('/api/auth/register', authLimiter, validate(z.object({
     if (!exists) {
       const created = await User.create({ ...req.body, passwordHash, role: 'patient' }); // role is never client-controlled
       await audit(req, 'auth.register', created.id);
+      sendPatientWelcomeEmail({ name: created.name, email: created.email, patientId: created.patientId }).catch(() => {});
     }
     ok(res, null, 'If the email is valid, your account has been created', 201); // same reply either way
   } catch (e) { next(e); }
