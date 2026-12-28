@@ -13,7 +13,7 @@ import { env } from './config.js';
 import { User, Camp, Appointment, AuditLog, Prescription, Notification } from './models.js';
 import { totpVerify } from './crypto.js';
 import { mount } from './extra.js';
-import { requireAuth, requireRole, originCheck, validate, errorHandler, sanitize, audit, uaFingerprint } from './middleware.js';
+import { requireAuth, requireRole, originCheck, validate, errorHandler, sanitize, audit, uaFingerprint, SESSION_COOKIE, clinicDate } from './middleware.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -45,7 +45,7 @@ app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '10kb' }));
 app.use(sanitize);
 app.use(session({
-  name: env.ADMIN_ONLY_MODE ? 'cc.admin.sid' : 'cc.sid',
+  name: SESSION_COOKIE,
   secret: env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
@@ -121,7 +121,7 @@ app.post('/api/auth/login', authLimiter, validate(z.object({ email: z.string().t
       await audit(req, 'auth.login', user?.id || 'unknown', 'failure');
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     };
-    if (!user || !user.isActive || locked || !user.passwordHash || !valid || (env.ADMIN_OWNER_EMAIL && env.ADMIN_ONLY_MODE === false && user.role === 'admin')) return fail();
+    if (!user || !user.isActive || locked || !user.passwordHash || !valid || (env.ADMIN_GOOGLE_CALLBACK_URL && env.ADMIN_OWNER_EMAIL && env.ADMIN_ONLY_MODE === false && user.role === 'admin')) return fail();
     let step = null;
     if (user.mfaEnabled) {
       if (!req.body.code) return ok(res, { mfaRequired: true }, 'Authenticator code required');
@@ -147,7 +147,7 @@ app.post('/api/auth/login', authLimiter, validate(z.object({ email: z.string().t
 
 app.post('/api/auth/logout', requireAuth, (req, res) => {
   audit(req, 'auth.logout');
-  req.session.destroy(() => { res.clearCookie('cc.sid'); ok(res, null, 'Logged out'); });
+  req.session.destroy(() => { res.clearCookie(SESSION_COOKIE); ok(res, null, 'Logged out'); });
 });
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
@@ -214,7 +214,7 @@ app.post('/api/appointments', requireAuth, requireRole('patient'), validate(z.ob
   try {
     const camp = await Camp.findOne({ _id: req.body.camp, doctors: req.body.doctor, status: { $in: ['upcoming', 'ongoing'] } });
     if (!camp) return res.status(400).json({ success: false, message: 'Invalid camp or doctor' });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDate();
     if (req.body.date < today) return res.status(400).json({ success: false, message: 'Cannot book a past date' });
     const day = new Date(req.body.date);
     if (day < new Date(new Date(camp.startDate).toDateString()) || day > camp.endDate) return res.status(400).json({ success: false, message: 'Date outside camp period' });
@@ -241,13 +241,13 @@ app.post('/api/appointments/:id/cancel', requireAuth, requireRole('patient'), as
 // ---------- DOCTOR ----------
 app.get('/api/doctor/today', requireAuth, requireRole('doctor'), async (req, res, next) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDate();
     ok(res, await Appointment.find({ doctor: req.session.userId, date: today, status: 'booked' }).populate('patient', 'name patientId').sort('slot')); // own patients only
   } catch (e) { next(e); }
 });
 app.get('/api/doctor/upcoming', requireAuth, requireRole('doctor'), async (req, res, next) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDate();
     ok(res, await Appointment.find({ doctor: req.session.userId, date: { $gte: today }, status: 'booked' }).populate('patient', 'name patientId').populate('camp', 'title city').sort('date slot').limit(100));
   } catch (e) { next(e); }
 });
@@ -287,7 +287,9 @@ app.post('/api/doctor/appointments/:id/consult', requireAuth, requireRole('docto
     if (!isId(req.params.id)) return res.status(404).json({ success: false, message: 'Not found' });
     const a = await Appointment.findOneAndUpdate({ _id: req.params.id, doctor: req.session.userId, status: 'booked' }, { status: 'completed' }); // own appointment only
     if (!a) return res.status(404).json({ success: false, message: 'Not found' });
-    const rx = await Prescription.create({ appointment: a.id, patient: a.patient, doctor: req.session.userId, ...req.body });
+    let rx;
+    try { rx = await Prescription.create({ appointment: a.id, patient: a.patient, doctor: req.session.userId, ...req.body }); }
+    catch (e) { await Appointment.updateOne({ _id: a.id }, { status: 'booked' }); throw e; } // never leave a visit completed without a prescription
     await audit(req, 'consultation.finalize', a.id);
     notify(a.patient, 'Prescription ready', 'Your consultation is complete. Your prescription is now available.');
     ok(res, { id: rx.id }, 'Consultation saved', 201);
@@ -306,7 +308,7 @@ app.patch('/api/doctor/appointments/:id/no-show', requireAuth, requireRole('doct
 // ---------- ADMIN: stats, doctors ----------
 app.get('/api/admin/stats', requireAuth, requireRole('admin'), async (_req, res, next) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDate();
     const [patients, doctors, camps, appointmentsToday, booked, completed] = await Promise.all([
       User.countDocuments({ role: 'patient' }), User.countDocuments({ role: 'doctor', isActive: true }),
       Camp.countDocuments({ status: { $in: ['upcoming', 'ongoing'] } }), Appointment.countDocuments({ date: today, status: 'booked' }),
@@ -349,7 +351,7 @@ app.post('/api/appointments/:id/reschedule', requireAuth, requireRole('patient')
 }).strict()), async (req, res, next) => {
   try {
     if (!isId(req.params.id)) return res.status(404).json({ success: false, message: 'Not found' });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDate();
     if (req.body.date < today) return res.status(400).json({ success: false, message: 'Cannot reschedule to a past date' });
     const a = await Appointment.findOne({ _id: req.params.id, patient: req.session.userId, status: 'booked' });
     if (!a) return res.status(404).json({ success: false, message: 'Not found' });

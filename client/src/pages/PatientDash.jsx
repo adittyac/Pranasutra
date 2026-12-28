@@ -4,7 +4,7 @@ import { api, fmtErr } from '../api.js';
 import { useAuth } from '../auth.jsx';
 
 const SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '14:00', '14:30', '15:00', '15:30'];
-const iso = (x) => new Date(x).toISOString().slice(0, 10);
+const iso = (x) => new Date(x).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const fmt = (x) => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const aid = (a) => a._id.slice(-8).toUpperCase();
 

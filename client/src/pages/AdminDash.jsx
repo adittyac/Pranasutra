@@ -12,7 +12,7 @@ const TABS = [
   ['audit', 'Cybersecurity & Audit'],
   ['access', 'Admin Access'],
 ];
-const day = (i) => new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10);
+const day = (i) => new Date(Date.now() - (6 - i) * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 function Overview() {
   const [stats, setStats] = useState(null);
@@ -21,8 +21,8 @@ function Overview() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api('/admin/stats').then(setStats).catch(() => {});
-    api('/admin/analytics').then(setAn).catch(() => {});
+    api('/admin/stats').then(setStats).catch(() => { });
+    api('/admin/analytics').then(setAn).catch(() => { });
   }, []);
 
   const insights = async () => {
@@ -104,8 +104,8 @@ function Camps() {
   const [msg, setMsg] = useState('');
 
   const load = useCallback(() => {
-    api('/admin/doctors').then(setDocs).catch(() => {});
-    api('/camps').then(setCamps).catch(() => {});
+    api('/admin/doctors').then(setDocs).catch(() => { });
+    api('/camps').then(setCamps).catch(() => { });
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -207,7 +207,7 @@ function Doctors() {
   const [err, setErr] = useState('');
   const [created, setCreated] = useState(null);
 
-  const load = useCallback(() => api('/admin/doctors').then(setDocs).catch(() => {}), []);
+  const load = useCallback(() => api('/admin/doctors').then(setDocs).catch(() => { }), []);
   useEffect(() => { load(); }, [load]);
 
   const toggle = async (d) => {
@@ -356,10 +356,10 @@ function Inventory() {
     m.expiryDate && new Date(m.expiryDate) < new Date()
       ? ['Expired', 'st-cancelled']
       : m.stock < m.lowStockThreshold
-      ? ['Low stock', 'st-no-show']
-      : m.expiryDate && new Date(m.expiryDate) < new Date(Date.now() + 30 * 864e5)
-      ? ['Expiring soon', 'st-no-show']
-      : ['OK', 'st-completed'];
+        ? ['Low stock', 'st-no-show']
+        : m.expiryDate && new Date(m.expiryDate) < new Date(Date.now() + 30 * 864e5)
+          ? ['Expiring soon', 'st-no-show']
+          : ['OK', 'st-completed'];
 
   return (
     <>
@@ -468,8 +468,8 @@ function Audit() {
   const [v, setV] = useState(null);
 
   useEffect(() => {
-    api('/admin/audit-logs').then(setLogs).catch(() => {});
-    api('/admin/security-status').then(setSec).catch(() => {});
+    api('/admin/audit-logs').then(setLogs).catch(() => { });
+    api('/admin/security-status').then(setSec).catch(() => { });
   }, []);
 
   const verify = async () => {
@@ -508,7 +508,7 @@ function Audit() {
       <div className="card" style={{ marginBottom: 16 }}>
         <h3>Integrity, Encryption &amp; Sanitized Exports</h3>
         <p className="mut">
-          {sec?.sessionPolicy || 'HttpOnly · SameSite=Strict · UA-Bound'} · Each audit record hashes the previous entry so edits or deletions fail verification.
+          {sec?.sessionPolicy || 'HttpOnly · SameSite=Lax · UA-Bound'} · Each audit record hashes the previous entry so edits or deletions fail verification.
         </p>
         <div className="row">
           <button className="btn sm" onClick={verify}>Verify audit chain</button>

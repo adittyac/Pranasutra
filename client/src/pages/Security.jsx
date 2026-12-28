@@ -92,7 +92,7 @@ export default function Security() {
       <div className="card">
         <h3>Active Session &amp; Zero-Leak Protection</h3>
         <p>
-          Sessions use HttpOnly SameSite=Strict cookies bound to your browser fingerprint, automatically time out after 15 minutes of inactivity (30m server rolling, 8h hard maximum), and hold zero tokens in localStorage.
+          Sessions use HttpOnly SameSite=Lax cookies bound to your browser fingerprint, automatically time out after 15 minutes of inactivity (30m server rolling, 8h hard maximum), and hold zero tokens in localStorage.
         </p>
         <button className="btn sm out" onClick={all}>Sign out of all devices</button>
         {okMsg && <p className="ok" role="status">{okMsg}</p>}

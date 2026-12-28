@@ -5,7 +5,7 @@ import argon2 from 'argon2';
 import rateLimit from 'express-rate-limit';
 import { env } from './config.js';
 import { AdminInvite, User, Camp, Appointment, Prescription, AuditLog, Medicine, StockTransaction } from './models.js';
-import { requireAdminOwner, requireAuth, requireRole, validate, audit, entryHash } from './middleware.js';
+import { requireAdminOwner, requireAuth, requireRole, validate, audit, entryHash, SESSION_COOKIE } from './middleware.js';
 import { newSecret, totpVerify } from './crypto.js';
 import { askAI, redact, aiProvider } from './services/aiService.js';
 import { mountGoogleAuth, googleConfigured } from './services/googleAuth.js';
@@ -71,7 +71,7 @@ export function mount(app, { ok, authLimiter }) {
     } catch (e) { next(e); }
   });
   app.post('/api/auth/logout-all', requireAuth, async (req, res, next) => {
-    try { await User.updateOne({ _id: req.session.userId }, { $inc: { tokenVersion: 1 } }); await audit(req, 'auth.logout-all', req.session.userId); req.session.destroy(() => { res.clearCookie('cc.sid'); ok(res, null, 'Signed out of all devices'); }); } catch (e) { next(e); }
+    try { await User.updateOne({ _id: req.session.userId }, { $inc: { tokenVersion: 1 } }); await audit(req, 'auth.logout-all', req.session.userId); req.session.destroy(() => { res.clearCookie(SESSION_COOKIE); ok(res, null, 'Signed out of all devices'); }); } catch (e) { next(e); }
   });
 
   // ---------- DOCTOR: history of patients they have an appointment relationship with ----------
@@ -114,7 +114,7 @@ export function mount(app, { ok, authLimiter }) {
     await audit(req, 'ai.summarize', req.body.patientId); ok(res, { reply });
   }));
   app.post('/api/ai/admin/insights', requireAuth, requireRole('admin'), aiLimiter, aiWrap(async (req, res) => {
-    const since = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    const since = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const [byDay, byStatus, meds] = await Promise.all([Appointment.aggregate([{ $match: { date: { $gte: since } } }, { $group: { _id: '$date', n: { $sum: 1 } } }, { $sort: { _id: 1 } }]), Appointment.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]), Medicine.find().select('name stock lowStockThreshold expiryDate')]);
     const low = meds.filter((m) => m.stock < m.lowStockThreshold).map((m) => m.name), soon = meds.filter((m) => m.expiryDate && m.expiryDate < new Date(Date.now() + 30 * 864e5)).map((m) => m.name);
     const text = JSON.stringify({ appointmentsLast7Days: byDay, byStatus, lowStock: low, expiringWithin30Days: soon });
@@ -201,7 +201,7 @@ export function mount(app, { ok, authLimiter }) {
   });
   app.get('/api/admin/analytics', ...admin, async (_req, res, next) => {
     try {
-      const since = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+      const since = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
       const [byDay, byStatus] = await Promise.all([Appointment.aggregate([{ $match: { date: { $gte: since } } }, { $group: { _id: '$date', n: { $sum: 1 } } }, { $sort: { _id: 1 } }]), Appointment.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])]);
       ok(res, { byDay, byStatus });
     } catch (e) { next(e); }
@@ -255,7 +255,7 @@ export function mount(app, { ok, authLimiter }) {
       ok(res, {
         encryption: 'AES-256-GCM + HKDF-SHA256',
         passwordHash: 'Argon2id',
-        sessionPolicy: 'HttpOnly · SameSite=Strict · UA-Bound · 30m idle / 8h cap',
+        sessionPolicy: 'HttpOnly · SameSite=Lax · UA-Bound · 30m idle / 8h cap',
         staffTotal,
         staffMfa,
         patientMfa,

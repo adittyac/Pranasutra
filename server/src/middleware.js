@@ -3,13 +3,16 @@ import { AdminInvite, AuditLog, User } from './models.js';
 import { sha256, hmacSha256 } from './crypto.js';
 import { env } from './config.js';
 
+export const SESSION_COOKIE = env.ADMIN_ONLY_MODE ? 'cc.admin.sid' : 'cc.sid';
+export const clinicDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); // YYYY-MM-DD in IST
 const SESSION_MAX_ABSOLUTE_MS = 1000 * 60 * 60 * 8; // 8 hours hard cap even with activity
 
 export const uaFingerprint = (req) => hmacSha256(String(req.get('user-agent') || 'unknown')).slice(0, 24);
 
 // Tamper-evident audit: each entry stores the hash of the previous one. Never put PHI, passwords or tokens here.
 let chain = Promise.resolve();
-export const entryHash = (prev, e) => sha256([prev, e.actor, e.action, e.target, e.outcome, e.ip, e.ts].join('|'));
+// Keyed (HMAC) chain: someone who can write to the database but lacks the server key cannot forge a valid chain
+export const entryHash = (prev, e) => hmacSha256([prev, e.actor, e.action, e.target, e.outcome, e.ip, e.ts].join('|'));
 export const audit = (req, action, target, outcome = 'success') => {
   chain = chain.then(async () => {
     const last = await AuditLog.findOne().sort({ _id: -1 }).select('hash');
@@ -23,7 +26,7 @@ export const audit = (req, action, target, outcome = 'success') => {
       ts: Date.now(),
     };
     await AuditLog.create({ ...e, prevHash, hash: entryHash(prevHash, e) });
-  }).catch(() => {});
+  }).catch((err) => { console.error('[AUDIT WRITE FAILED]', err.message); });
   return chain;
 };
 
@@ -33,14 +36,14 @@ export const requireAuth = async (req, res, next) => {
   if (req.session.createdAt && Date.now() - req.session.createdAt > SESSION_MAX_ABSOLUTE_MS) {
     await audit(req, 'auth.session-expired', req.session.userId);
     return req.session.destroy(() => {
-      res.clearCookie('cc.sid');
+      res.clearCookie(SESSION_COOKIE);
       res.status(401).json({ success: false, message: 'Session expired. Please sign in again.' });
     });
   }
   if (req.session.uaHash && req.session.uaHash !== uaFingerprint(req)) {
     await audit(req, 'auth.session-anomaly', req.session.userId, 'failure');
     return req.session.destroy(() => {
-      res.clearCookie('cc.sid');
+      res.clearCookie(SESSION_COOKIE);
       res.status(401).json({ success: false, message: 'Not authenticated' });
     });
   }
@@ -50,7 +53,7 @@ export const requireAuth = async (req, res, next) => {
     const u = await User.findById(req.session.userId).select('isActive role mustChangePassword mfaEnabled tokenVersion');
     if (!u || !u.isActive || u.tokenVersion !== req.session.tv) {
       return req.session.destroy(() => {
-        res.clearCookie('cc.sid');
+        res.clearCookie(SESSION_COOKIE);
         res.status(401).json({ success: false, message: 'Not authenticated' });
       });
     }
@@ -108,7 +111,7 @@ export const requireAdminOwner = async (req, res, next) => {
   }
 };
 
-// CSRF defence: SameSite=Strict cookie + Origin/Referer check on state-changing requests
+// CSRF defence: SameSite=Lax cookie + Origin/Referer check on state-changing requests
 export const originCheck = (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');

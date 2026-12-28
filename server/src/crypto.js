@@ -31,6 +31,7 @@ export const dec = (v) => {
     d.setAuthTag(b.subarray(12, 28));
     return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
   } catch {
+    console.error('[SECURITY] field decryption failed: possible tampering or wrong key');
     return null;
   }
 };
