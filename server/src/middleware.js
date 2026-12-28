@@ -77,7 +77,7 @@ export const requireRole = (...roles) => async (req, res, next) => {
   }
   if (roles.includes('admin') && env.ADMIN_OWNER_EMAIL) {
     try {
-      if (!env.ADMIN_ONLY_MODE) {
+      if (env.ADMIN_GOOGLE_CALLBACK_URL && !env.ADMIN_ONLY_MODE) {
         audit(req, 'authz.admin-isolated', req.originalUrl, 'failure');
         return res.status(403).json({ success: false, message: 'Administrator access is available only through the dedicated admin portal' });
       }
@@ -96,7 +96,7 @@ export const requireRole = (...roles) => async (req, res, next) => {
 };
 
 export const requireAdminOwner = async (req, res, next) => {
-  if (!env.ADMIN_OWNER_EMAIL || !env.ADMIN_ONLY_MODE) {
+  if (!env.ADMIN_OWNER_EMAIL || (env.ADMIN_GOOGLE_CALLBACK_URL && !env.ADMIN_ONLY_MODE)) {
     return res.status(403).json({ success: false, message: 'Owner access is not configured' });
   }
   try {
