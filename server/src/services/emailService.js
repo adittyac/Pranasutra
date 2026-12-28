@@ -6,6 +6,13 @@ const brevoConfigured = () => Boolean(env.BREVO_API_KEY && env.EMAIL_FROM);
 const smtpConfigured = () => Boolean(env.SMTP_USER && env.SMTP_PASS);
 const resendConfigured = () => Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
 export const emailConfigured = () => webhookConfigured() || brevoConfigured() || smtpConfigured() || resendConfigured();
+export const emailProviderName = () => {
+  if (webhookConfigured()) return 'webhook';
+  if (brevoConfigured()) return 'brevo';
+  if (smtpConfigured()) return 'smtp';
+  if (resendConfigured()) return 'resend';
+  return 'disabled';
+};
 
 let transporter = null;
 function getTransporter() {
@@ -39,23 +46,19 @@ function renderEmailLayout({ preheader, eyebrow, heading, intro, bodyHtml, ctaLa
   <title>${escapeHtml(heading)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#FAF9F6;color:#1F2937;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;padding:28px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E2E8E0;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E2E8E0;border-radius:14px;overflow:hidden;">
           <tr>
-            <td style="background-color:#0B4F6C;padding:28px 32px;text-align:center;">
-              <img src="${escapeHtml(logoUrl)}" alt="Prāṇasūtra" width="64" height="50" style="display:block;margin:0 auto 12px;border:0;outline:none;" />
-              <div style="font-size:22px;font-weight:700;color:#FFFFFF;letter-spacing:0.3px;">Pr&#257;&#7751;as&#363;tra</div>
-              <div style="font-size:12px;color:#D6F5E8;margin-top:4px;letter-spacing:0.8px;text-transform:uppercase;">&#2346;&#2381;&#2352;&#2366;&#2339;&#2360;&#2370;&#2340;&#2381;&#2352; &bull; The Thread of Life</div>
+            <td style="background-color:#0B4F6C;padding:26px 32px;text-align:center;border-bottom:4px solid #1B9E77;">
+              <img src="${escapeHtml(logoUrl)}" alt="Pranasutra" width="60" height="46" style="display:block;margin:0 auto 10px;border:0;outline:none;" />
+              <div style="font-size:21px;font-weight:700;color:#FFFFFF;letter-spacing:0.3px;">Pr&#257;&#7751;as&#363;tra</div>
+              <div style="font-size:12px;color:#D6F5E8;margin-top:4px;letter-spacing:0.7px;text-transform:uppercase;">The Thread of Life</div>
             </td>
           </tr>
           <tr>
-            <td style="height:4px;background:linear-gradient(90deg,#1B9E77 0%,#D4A017 100%);font-size:0;line-height:0;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td style="padding:32px 32px 24px;">
+            <td style="padding:30px 32px 24px;">
               <div style="display:inline-block;background-color:#D6F5E8;color:#0B4F6C;font-size:11px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:14px;">
                 ${escapeHtml(eyebrow)}
               </div>
@@ -87,6 +90,9 @@ function renderEmailLayout({ preheader, eyebrow, heading, intro, bodyHtml, ctaLa
               <div style="font-size:12px;color:#6B7280;margin-top:6px;">
                 Pr&#257;&#7751;as&#363;tra Community Healthcare &middot;
                 <a href="${escapeHtml(baseUrl)}" style="color:#1B9E77;text-decoration:none;">${escapeHtml(baseUrl)}</a>
+              </div>
+              <div style="font-size:11px;color:#6B7280;margin-top:8px;">
+                You received this transactional email because an account was created or updated on Pr&#257;&#7751;as&#363;tra. Questions? Reply to this email.
               </div>
             </td>
           </tr>
@@ -177,6 +183,40 @@ async function sendEmail({ to, subject, html, text }) {
     console.warn(`[EMAIL] Resend error HTTP ${response.status} for ${to}: ${detail}`);
   }
   return { ok: response.ok, status: response.status, provider: 'resend' };
+}
+
+export async function verifyEmailTransport() {
+  if (!emailConfigured()) {
+    return {
+      ok: false,
+      provider: null,
+      message: 'No email provider is configured.',
+    };
+  }
+
+  if (smtpConfigured()) {
+    try {
+      await getTransporter().verify();
+      return { ok: true, provider: 'smtp', message: 'Gmail/SMTP credentials verified.' };
+    } catch (err) {
+      return { ok: false, provider: 'smtp', message: err.message };
+    }
+  }
+
+  if (webhookConfigured()) return { ok: true, provider: 'webhook', message: 'Webhook URL configured.' };
+  if (brevoConfigured()) return { ok: true, provider: 'brevo', message: 'Brevo API credentials configured.' };
+  if (resendConfigured()) return { ok: true, provider: 'resend', message: 'Resend API credentials configured.' };
+
+  return { ok: false, provider: null, message: 'Email provider configuration is incomplete.' };
+}
+
+export async function sendTestEmail({ to }) {
+  return sendEmail({
+    to,
+    subject: 'Pranasutra email test',
+    text: 'This test email confirms that Pranasutra can send outgoing email.',
+    html: '<p>This test email confirms that Pranasutra can send outgoing email.</p>',
+  });
 }
 
 export async function sendPatientWelcomeEmail({ name, email, patientId }) {
