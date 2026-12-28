@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import GoogleButton from '../components/GoogleButton.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const PORTALS = {
   patient: {
@@ -94,7 +95,7 @@ export default function Login({ forcedRole }) {
           <input id="em" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
 
           <label htmlFor="pw">Password</label>
-          <input id="pw" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
+          <PasswordInput id="pw" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
 
           {need && (
             <>

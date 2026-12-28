@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, fmtErr } from '../api.js';
 import GoogleButton from '../components/GoogleButton.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export const score = (v) => (v.length >= 12) + /[a-z]/.test(v) + /[A-Z]/.test(v) + /\d/.test(v) + /[^A-Za-z0-9]/.test(v);
 
@@ -54,7 +55,7 @@ export default function Register() {
           <input id="p" inputMode="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" maxLength={15} placeholder="+919876543210" />
 
           <label htmlFor="w">Password (12+ characters)</label>
-          <input id="w" type="password" value={f.password} onChange={set('password')} autoComplete="new-password" />
+          <PasswordInput id="w" value={f.password} onChange={set('password')} autoComplete="new-password" />
           <div className="meter"><i style={{ width: s * 20 + '%', background: s < 4 ? 'var(--bad)' : s < 5 ? '#d97706' : 'var(--ok)' }} /></div>
 
           <label className="chk">
