@@ -9,7 +9,7 @@ import { requireAdminOwner, requireAuth, requireRole, validate, audit, entryHash
 import { newSecret, totpVerify } from './crypto.js';
 import { askAI, redact, aiProvider } from './services/aiService.js';
 import { mountGoogleAuth, googleConfigured } from './services/googleAuth.js';
-import { sendDoctorWelcomeEmail } from './services/emailService.js';
+import { emailConfigured, emailProviderName, sendDoctorWelcomeEmail } from './services/emailService.js';
 
 const isId = (s) => /^[a-f\d]{24}$/.test(String(s));
 const nf = (res) => res.status(404).json({ success: false, message: 'Not found' });
@@ -33,6 +33,7 @@ export function mount(app, { ok, authLimiter }) {
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
       ai: aiProvider() || 'disabled',
       googleAuth: googleConfigured(),
+      email: emailConfigured() ? emailProviderName() : 'disabled',
     });
   });
 

@@ -6,6 +6,7 @@
     "start": "node src/server.js",
     "start:admin": "node src/adminServer.js",
     "dev": "node --watch src/server.js",
+    "email:check": "node scripts/checkEmail.js",
     "create-admin": "node scripts/createAdmin.js",
     "create-doctor": "node scripts/createDoctor.js",
     "seed": "node scripts/seed.js",

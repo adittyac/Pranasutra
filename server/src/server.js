@@ -3,12 +3,18 @@ import argon2 from 'argon2';
 import { env } from './config.js';
 import { app } from './app.js';
 import { User } from './models.js';
+import { emailConfigured, emailProviderName } from './services/emailService.js';
 
 try {
   console.log('Starting Prāṇasūtra API...');
   await mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 15000 });
   console.log('MongoDB connected.');
   await mongoose.syncIndexes(); // ensures the double-booking unique index exists
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Outgoing email is disabled: configure Gmail SMTP or another email provider.');
+  } else {
+    console.log(`[EMAIL] Outgoing email provider: ${emailProviderName()}.`);
+  }
 
   // One-time admin bootstrap for free-tier hosts without Shell access
   const bootPass = process.env.ADMIN_BOOTSTRAP_PASSWORD;

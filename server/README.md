@@ -17,3 +17,23 @@ partial unique index, env validation (refuses weak secrets in production), no pu
 
 ## Not yet built
 React frontend, MFA, consultations/prescriptions, inventory, uploads, field-level encryption, tests.
+
+## Email setup
+For Gmail SMTP, enable 2-Step Verification on the Gmail account, create a Gmail App Password,
+then set these values in `server/.env`:
+
+```env
+EMAIL_FROM=Pranasutra <pranasutrathehealthcare@gmail.com>
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=pranasutrathehealthcare@gmail.com
+SMTP_PASS=your-16-character-app-password
+```
+
+Do not use the normal Gmail password or commit the App Password. Verify the connection and
+optionally send a test message:
+
+```bash
+npm run email:check
+npm run email:check -- --to recipient@example.com
+```
