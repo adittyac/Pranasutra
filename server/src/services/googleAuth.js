@@ -64,7 +64,6 @@ async function finishGoogleLogin(req, profile, mode) {
       role: 'patient',
     });
     await audit(req, 'auth.google-register', user.id);
-    sendPatientWelcomeEmail({ name: user.name, email: user.email, patientId: user.patientId }).catch(() => {});
   } else {
     if (!user.isActive) throw Object.assign(new Error('Account disabled'), { status: 403 });
     if (env.ADMIN_OWNER_EMAIL && user.role === 'admin') {
@@ -75,6 +74,11 @@ async function finishGoogleLogin(req, profile, mode) {
       await user.save();
     }
     await audit(req, 'auth.google-login', user.id);
+  }
+  if (user.role === 'patient' && !user.welcomeEmailSent) {
+    sendPatientWelcomeEmail({ name: user.name, email: user.email, patientId: user.patientId })
+      .then((sent) => sent && User.updateOne({ _id: user._id }, { $set: { welcomeEmailSent: true } }))
+      .catch(() => {});
   }
   return user;
 }

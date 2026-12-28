@@ -1,4 +1,22 @@
+import nodemailer from 'nodemailer';
 import { env } from '../config.js';
+
+const smtpConfigured = () => Boolean(env.SMTP_USER && env.SMTP_PASS);
+const resendConfigured = () => Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
+export const emailConfigured = () => smtpConfigured() || resendConfigured();
+
+let transporter = null;
+function getTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: env.SMTP_HOST || 'smtp.gmail.com',
+      port: env.SMTP_PORT || 465,
+      secure: (env.SMTP_PORT || 465) === 465,
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+    });
+  }
+  return transporter;
+}
 
 const escapeHtml = (v) => String(v ?? '')
   .replace(/&/g, '&amp;')
@@ -79,6 +97,12 @@ function renderEmailLayout({ preheader, eyebrow, heading, intro, bodyHtml, ctaLa
 }
 
 async function sendEmail({ to, subject, html, text }) {
+  if (smtpConfigured()) {
+    const from = env.EMAIL_FROM || `Pranasutra <${env.SMTP_USER}>`;
+    await getTransporter().sendMail({ from, to, subject, html, text });
+    return { ok: true, provider: 'smtp' };
+  }
+
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -94,12 +118,16 @@ async function sendEmail({ to, subject, html, text }) {
     }),
     signal: AbortSignal.timeout(25000),
   });
-  return response;
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.warn(`[EMAIL] Resend error HTTP ${response.status} for ${to}: ${detail}`);
+  }
+  return { ok: response.ok, status: response.status, provider: 'resend' };
 }
 
 export async function sendPatientWelcomeEmail({ name, email, patientId }) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
-    console.warn('[EMAIL] Skipping patient welcome email: RESEND_API_KEY or EMAIL_FROM is not configured.');
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Skipping patient welcome email: configure SMTP_USER/SMTP_PASS or RESEND_API_KEY/EMAIL_FROM.');
     return false;
   }
 
@@ -174,7 +202,7 @@ export async function sendPatientWelcomeEmail({ name, email, patientId }) {
 }
 
 export async function sendDoctorWelcomeEmail({ name, email, specialization, temporaryPassword, loginUrl }) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+  if (!emailConfigured()) {
     const err = new Error('Email is not configured. The doctor account was created, but no invitation was sent.');
     err.status = 503;
     throw err;

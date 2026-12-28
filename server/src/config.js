@@ -23,6 +23,10 @@ const schema = z.object({
   ADMIN_GOOGLE_CALLBACK_URL: optStr(z.string().url()),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  SMTP_HOST: optStr(z.string()),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_USER: optStr(z.string()),
+  SMTP_PASS: optStr(z.string()),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -24,6 +24,7 @@ const userSchema = new Schema({
   mfaEnabled: { type: Boolean, default: false },
   mfaSecret: E({ select: false }),
   lastTotpStep: { type: Number, default: 0 },            // blocks reuse of a code
+  welcomeEmailSent: { type: Boolean, default: false },
   patientId: { type: String, unique: true, sparse: true },
   specialization: String,
   dob: E(),
