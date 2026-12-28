@@ -1,9 +1,11 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config.js';
 
+const webhookConfigured = () => Boolean(env.EMAIL_WEBHOOK_URL);
+const brevoConfigured = () => Boolean(env.BREVO_API_KEY && env.EMAIL_FROM);
 const smtpConfigured = () => Boolean(env.SMTP_USER && env.SMTP_PASS);
 const resendConfigured = () => Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
-export const emailConfigured = () => smtpConfigured() || resendConfigured();
+export const emailConfigured = () => webhookConfigured() || brevoConfigured() || smtpConfigured() || resendConfigured();
 
 let transporter = null;
 function getTransporter() {
@@ -97,6 +99,58 @@ function renderEmailLayout({ preheader, eyebrow, heading, intro, bodyHtml, ctaLa
 }
 
 async function sendEmail({ to, subject, html, text }) {
+  if (webhookConfigured()) {
+    const response = await fetch(env.EMAIL_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        secret: env.EMAIL_WEBHOOK_SECRET || '',
+        to,
+        subject,
+        html,
+        text,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const bodyText = await response.text().catch(() => '');
+    let ok = response.ok;
+    if (ok && bodyText) {
+      try {
+        const parsed = JSON.parse(bodyText);
+        if (parsed && parsed.ok === false) ok = false;
+      } catch {}
+    }
+    if (!ok) console.warn(`[EMAIL] Webhook error HTTP ${response.status} for ${to}: ${bodyText}`);
+    return { ok, status: response.status, provider: 'webhook' };
+  }
+
+  if (brevoConfigured()) {
+    const senderMatch = String(env.EMAIL_FROM).match(/^(.*?)<([^>]+)>$/);
+    const sender = senderMatch
+      ? { name: senderMatch[1].trim() || 'Pranasutra', email: senderMatch[2].trim() }
+      : { name: 'Pranasutra', email: env.EMAIL_FROM.trim() };
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      console.warn(`[EMAIL] Brevo error HTTP ${response.status} for ${to}: ${detail}`);
+    }
+    return { ok: response.ok, status: response.status, provider: 'brevo' };
+  }
+
   if (smtpConfigured()) {
     const from = env.EMAIL_FROM || `Pranasutra <${env.SMTP_USER}>`;
     await getTransporter().sendMail({ from, to, subject, html, text });
