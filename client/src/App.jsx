@@ -12,6 +12,8 @@ import Legal from './pages/Legal.jsx';
 import Meaning from './pages/Meaning.jsx';
 import MfaSetup from './pages/MfaSetup.jsx';
 import Security from './pages/Security.jsx';
+import DoctorApply from './pages/DoctorApply.jsx';
+import DoctorSetup from './pages/DoctorSetup.jsx';
 
 // Route guards are for UX only. The server enforces every permission.
 function Guard({ role, children }) {
@@ -34,6 +36,8 @@ export default function App() {
         <Route path="/login/:role" element={<Login />} />
         <Route path="/patient/login" element={<Login forcedRole="patient" />} />
         <Route path="/doctor/login" element={<Login forcedRole="doctor" />} />
+        <Route path="/doctor/apply" element={<DoctorApply />} />
+        <Route path="/doctor/setup" element={<DoctorSetup />} />
         <Route path="/admin/login" element={<Login forcedRole="admin" />} />
         <Route path="/register" element={<Register />} />
         <Route path="/change-password" element={<ChangePassword />} />

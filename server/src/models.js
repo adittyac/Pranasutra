@@ -27,6 +27,10 @@ const userSchema = new Schema({
   welcomeEmailSent: { type: Boolean, default: false },
   patientId: { type: String, unique: true, sparse: true },
   specialization: String,
+  country: { type: String, maxlength: 8 },
+  setupTokenHash: { type: String, select: false },
+  setupTokenExpiresAt: { type: Date, select: false },
+  setupTokenUsedAt: { type: Date, select: false },
   dob: E(),
   gender: { type: String, maxlength: 20 },
   address: E(), emergencyName: E(), emergencyPhone: E(), allergies: E(), conditions: E(),
@@ -37,11 +41,20 @@ userSchema.pre('validate', function (next) {
 });
 
 const campSchema = new Schema({
-  title: { type: String, required: true, maxlength: 150 }, branch: { type: String, required: true }, city: { type: String, required: true },
+  title: { type: String, required: true, maxlength: 150 },
+  branch: { type: String, required: true },
+  address: { type: String, maxlength: 240, default: '' },
+  city: { type: String, required: true },
+  country: { type: String, maxlength: 8, default: 'IN' },
+  location: {
+    type: { type: String, enum: ['Point'] },
+    coordinates: { type: [Number], validate: { validator: (v) => !v || (v.length === 2 && v[0] >= -180 && v[0] <= 180 && v[1] >= -90 && v[1] <= 90), message: 'Invalid [longitude, latitude] coordinates' } },
+  },
   startDate: { type: Date, required: true }, endDate: { type: Date, required: true },
   doctors: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   status: { type: String, enum: ['upcoming', 'ongoing', 'completed', 'cancelled'], default: 'upcoming' },
 }, { timestamps: true });
+campSchema.index({ location: '2dsphere' }, { sparse: true });
 
 const appointmentSchema = new Schema({
   patient: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -91,6 +104,51 @@ const adminInviteSchema = new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 export const AdminInvite = model('AdminInvite', adminInviteSchema);
+
+const docMetaSchema = new Schema({
+  storageKey: { type: String, required: true },
+  originalName: { type: String, required: true, maxlength: 180 },
+  mimeType: { type: String, enum: ['application/pdf', 'image/jpeg', 'image/png'], required: true },
+  size: { type: Number, required: true, max: 5 * 1024 * 1024 },
+  sha256: { type: String, required: true },
+  uploadedAt: { type: Date, default: Date.now },
+}, { _id: false });
+
+const doctorApplicationSchema = new Schema({
+  fullName: { type: String, required: true, trim: true, maxlength: 120 },
+  email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
+  phone: E({ required: true }),
+  country: { type: String, required: true, uppercase: true, trim: true, maxlength: 8 },
+  city: { type: String, required: true, trim: true, maxlength: 100 },
+  specialty: { type: String, required: true, trim: true, maxlength: 100 },
+  registrationNumber: { type: String, required: true, uppercase: true, trim: true, maxlength: 80 },
+  registeringCouncil: { type: String, required: true, trim: true, maxlength: 150 },
+  yearsExperience: { type: Number, required: true, min: 0, max: 80 },
+  clinicName: { type: String, required: true, trim: true, maxlength: 160 },
+  degreeDocument: { type: docMetaSchema },
+  licenceDocument: { type: docMetaSchema },
+  documentsPurgedAt: { type: Date },
+  consentGiven: { type: Boolean, required: true, validate: { validator: (v) => v === true, message: 'Consent is required' } },
+  consentAt: { type: Date, required: true, default: Date.now },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+  reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: { type: Date },
+  rejectionReason: { type: String, maxlength: 500, default: '' },
+  checklist: {
+    licenceVerifiedWithCouncil: { type: Boolean, default: false },
+    identityConfirmed: { type: Boolean, default: false },
+    degreeVerified: { type: Boolean, default: false },
+    noDisciplinaryRecord: { type: Boolean, default: false },
+    referencesChecked: { type: Boolean, default: false },
+  },
+  notes: E({ default: '' }),
+  createdUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+  dataExportRequestedAt: { type: Date },
+  deletionRequestedAt: { type: Date },
+}, { timestamps: true, ...J });
+doctorApplicationSchema.index({ registrationNumber: 1, country: 1 }, { unique: true });
+
+export const DoctorApplication = model('DoctorApplication', doctorApplicationSchema);
 export const Camp = model('Camp', campSchema);
 export const Appointment = model('Appointment', appointmentSchema);
 export const Prescription = model('Prescription', prescriptionSchema);

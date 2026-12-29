@@ -13,6 +13,8 @@ import { env } from './config.js';
 import { User, Camp, Appointment, AuditLog, Prescription, Notification } from './models.js';
 import { totpVerify } from './crypto.js';
 import { mount } from './extra.js';
+import { mountDoctorApps } from './doctorApps.js';
+import { mountCampsGeo } from './campsGeo.js';
 import { sendPatientWelcomeEmail } from './services/emailService.js';
 import { requireAuth, requireRole, originCheck, validate, errorHandler, sanitize, audit, uaFingerprint, SESSION_COOKIE, clinicDate } from './middleware.js';
 
@@ -378,6 +380,8 @@ app.post('/api/notifications/read-all', requireAuth, async (req, res, next) => {
 });
 
 mount(app, { ok, authLimiter });
+mountDoctorApps(app, { ok });
+mountCampsGeo(app, { ok });
 
 // Serve built React frontend in production (single-origin deployment)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

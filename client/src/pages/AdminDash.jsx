@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { api, fmtErr } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import AdminAccess from './AdminAccess.jsx';
+import DoctorApplicationsTab from '../components/DoctorApplicationsTab.jsx';
 
 const TABS = [
   ['overview', 'Overview & Analytics'],
   ['camps', 'Health Camps'],
   ['doctors', 'Doctors'],
+  ['applications', 'Doctor Applications'],
   ['inventory', 'Medicine Inventory'],
   ['audit', 'Cybersecurity & Audit'],
   ['access', 'Admin Access'],
@@ -554,7 +556,7 @@ export default function AdminDash() {
   const { user } = useAuth();
   const [tab, setTab] = useState('overview');
   const tabs = user.isOwner ? TABS : TABS.filter(([key]) => key !== 'access');
-  const View = { overview: Overview, camps: Camps, doctors: Doctors, inventory: Inventory, audit: Audit, access: AdminAccess }[tab];
+  const View = { overview: Overview, camps: Camps, doctors: Doctors, applications: DoctorApplicationsTab, inventory: Inventory, audit: Audit, access: AdminAccess }[tab];
   const ActiveView = tabs.some(([key]) => key === tab) ? View : Overview;
 
   return (

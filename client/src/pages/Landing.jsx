@@ -73,11 +73,41 @@ function ServiceIcon({ kind }) {
 export default function Landing() {
   const [camps, setCamps] = useState(null);
   const [city, setCity] = useState('All');
+  const [locMsg, setLocMsg] = useState('');
+  const [locBusy, setLocBusy] = useState(false);
   const [gl] = useState(webgl);
 
   useEffect(() => {
     api('/camps').then(setCamps).catch(() => setCamps([]));
   }, []);
+
+  const findNearMe = () => {
+    setLocMsg('');
+    if (!navigator.geolocation) {
+      setLocMsg('Geolocation is not supported by your browser. Please filter by city.');
+      return;
+    }
+    setLocBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const nearby = await api(`/camps/nearby?lat=${latitude}&lng=${longitude}&radiusKm=200`);
+          setCamps(nearby);
+          setCity('All');
+          setLocMsg(nearby.length ? `Showing ${nearby.length} camp(s) sorted by distance.` : 'No camps found within 200 km.');
+        } catch {
+          setLocMsg('Could not load nearby camps. Please filter by city.');
+        } finally {
+          setLocBusy(false);
+        }
+      },
+      () => {
+        setLocBusy(false);
+        setLocMsg('Location access was declined. You can still browse or filter by city.');
+      }
+    );
+  };
 
   const cities = useMemo(() => {
     if (!camps) return ['All'];
@@ -89,7 +119,7 @@ export default function Landing() {
     return city === 'All' ? camps : camps.filter((c) => c.city === city);
   }, [camps, city]);
 
-  const fmtDate = (x) => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const fmtDate = (x) => new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
   return (
     <>
@@ -123,16 +153,22 @@ export default function Landing() {
                 Select a camp near you and reserve an appointment slot with an attending specialist.
               </p>
             </div>
-            {cities.length > 1 && (
-              <div className="city-pills" role="group" aria-label="Filter camps by city">
-                {cities.map((c) => (
-                  <button key={c} type="button" className={'city-pill' + (city === c ? ' on' : '')} onClick={() => setCity(c)}>
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn ghost sm" onClick={findNearMe} disabled={locBusy}>
+                {locBusy ? 'Locating…' : 'Find camps near me'}
+              </button>
+              {cities.length > 1 && (
+                <div className="city-pills" role="group" aria-label="Filter camps by city">
+                  {cities.map((c) => (
+                    <button key={c} type="button" className={'city-pill' + (city === c ? ' on' : '')} onClick={() => setCity(c)}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
+          {locMsg && <p className="mut" style={{ marginBottom: 16 }}>{locMsg}</p>}
 
           {filteredCamps === null && <p className="mut">Loading camps…</p>}
           {filteredCamps && filteredCamps.length === 0 && (
@@ -146,17 +182,32 @@ export default function Landing() {
             {filteredCamps?.map((c) => (
               <div className="card camp-card" key={c._id}>
                 <div className="camp-top">
-                  <span className="camp-city">{c.city}</span>
-                  <span className="camp-date-meta">{fmtDate(c.startDate)} – {fmtDate(c.endDate)}</span>
+                  <span className="camp-city">{c.city}{c.country ? `, ${c.country}` : ''}</span>
+                  <span className="camp-date-meta">
+                    {typeof c.distanceKm === 'number' ? `${c.distanceKm} km away · ` : ''}
+                    {fmtDate(c.startDate)} – {fmtDate(c.endDate)}
+                  </span>
                 </div>
                 <h3>{c.title}</h3>
-                <p className="camp-venue">{c.branch}</p>
+                <p className="camp-venue">{c.branch}{c.address ? ` · ${c.address}` : ''}</p>
                 <p className="mut" style={{ fontSize: 14, marginBottom: 18 }}>
                   {c.doctors?.map((d) => `${d.name} · ${d.specialization}`).join(', ') || 'Specialists to be announced'}
                 </p>
-                <Link className="btn sm" to="/login/patient" style={{ marginTop: 'auto', width: 'fit-content' }}>
-                  Book appointment
-                </Link>
+                <div className="row" style={{ marginTop: 'auto', gap: 8 }}>
+                  <Link className="btn sm" to="/login/patient">
+                    Book appointment
+                  </Link>
+                  {c.location?.coordinates?.length === 2 && (
+                    <a
+                      className="btn ghost sm"
+                      href={`https://www.openstreetmap.org/?mlat=${c.location.coordinates[1]}&mlon=${c.location.coordinates[0]}#map=15/${c.location.coordinates[1]}/${c.location.coordinates[0]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open in map
+                    </a>
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -39,6 +39,26 @@ export const dec = (v) => {
 export const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 export const hmacSha256 = (s) => crypto.createHmac('sha256', hmacKey).update(String(s)).digest('hex');
 
+// Binary AES-256-GCM encryption for uploaded documents stored outside the web root
+export const encBuffer = (buf) => {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', fieldEncKey, iv);
+  const ct = Buffer.concat([c.update(buf), c.final()]);
+  return Buffer.concat([Buffer.from('PV2:'), iv, c.getAuthTag(), ct]);
+};
+
+export const decBuffer = (encBuf) => {
+  if (!Buffer.isBuffer(encBuf) || encBuf.length < 32 || encBuf.subarray(0, 4).toString('utf8') !== 'PV2:') {
+    throw new Error('Invalid encrypted document format');
+  }
+  const iv = encBuf.subarray(4, 16);
+  const tag = encBuf.subarray(16, 32);
+  const ct = encBuf.subarray(32);
+  const d = crypto.createDecipheriv('aes-256-gcm', fieldEncKey, iv);
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(ct), d.final()]);
+};
+
 // ---- TOTP (RFC 6238, SHA-1, 6 digits, 30 s) ----
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 export const newSecret = () => {

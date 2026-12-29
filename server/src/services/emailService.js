@@ -368,3 +368,85 @@ export async function sendDoctorWelcomeEmail({ name, email, specialization, temp
   }
   return true;
 }
+
+export async function sendDoctorApplicationApprovalEmail({ name, email, setupUrl, expiresHours = 48 }) {
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Skipping doctor approval email: email provider not configured.');
+    return false;
+  }
+  const safeName = escapeHtml(name);
+  const safeUrl = escapeHtml(setupUrl);
+  const html = renderEmailLayout({
+    preheader: `Your Prāṇasūtra doctor application has been approved.`,
+    eyebrow: 'Application Approved',
+    heading: `Congratulations, Dr. ${name}`,
+    intro: 'Your doctor application has been verified and approved by our administration team. Use the single-use setup link below to set your password and complete your account setup.',
+    bodyHtml: `
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+        This secure link is single-use and expires in <strong>${escapeHtml(expiresHours)} hours</strong>. After setting your password, you will be prompted to enable two-factor authentication (TOTP) before accessing patient records.
+      </p>
+      <p style="margin:0;font-size:13px;color:#6B7280;word-break:break-all;">${safeUrl}</p>`,
+    ctaLabel: 'Set Up Doctor Account',
+    ctaUrl: setupUrl,
+    secondaryLabel: 'Doctor Portal Login',
+    secondaryUrl: `${env.CLIENT_ORIGIN.replace(/\/+$/, '')}/doctor/login`,
+  });
+  const text = [
+    `Congratulations Dr. ${safeName},`,
+    '',
+    'Your Prāṇasūtra doctor application has been approved.',
+    `Complete your account setup (single-use link, expires in ${expiresHours} hours):`,
+    setupUrl,
+    '',
+    'Connect · Care · Heal — Prāṇasūtra',
+  ].join('\n');
+  try {
+    const r = await sendEmail({ to: email, subject: 'Your Prāṇasūtra Doctor Application Is Approved', html, text });
+    return Boolean(r.ok);
+  } catch (err) {
+    console.warn(`[EMAIL] Error sending doctor approval email to ${email}:`, err.message);
+    return false;
+  }
+}
+
+export async function sendDoctorApplicationRejectionEmail({ name, email, reason }) {
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Skipping doctor rejection email: email provider not configured.');
+    return false;
+  }
+  const safeReason = escapeHtml(reason);
+  const html = renderEmailLayout({
+    preheader: 'Update on your Prāṇasūtra doctor application.',
+    eyebrow: 'Application Update',
+    heading: `Update for Dr. ${name}`,
+    intro: 'Thank you for applying to join Prāṇasūtra. After reviewing your application, we are unable to approve it at this time.',
+    bodyHtml: `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FAF9F6;border:1px solid #E2E8E0;border-radius:10px;padding:16px 20px;margin-bottom:16px;">
+        <tr>
+          <td style="font-size:14px;color:#374151;line-height:1.6;">
+            <strong style="color:#0B4F6C;">Reason:</strong> ${safeReason}
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;font-size:13.5px;color:#4B5563;">
+        Per our retention policy, uploaded verification documents from rejected applications are automatically deleted after 90 days. You may reply to this email to request data export or earlier deletion.
+      </p>`,
+    ctaLabel: 'Return to Prāṇasūtra',
+    ctaUrl: env.CLIENT_ORIGIN.replace(/\/+$/, ''),
+  });
+  const text = [
+    `Hello Dr. ${name},`,
+    '',
+    'Thank you for applying to Prāṇasūtra. We are unable to approve your application at this time.',
+    `Reason: ${reason}`,
+    '',
+    'Uploaded verification documents from rejected applications are automatically deleted after 90 days.',
+  ].join('\n');
+  try {
+    const r = await sendEmail({ to: email, subject: 'Update on Your Prāṇasūtra Doctor Application', html, text });
+    return Boolean(r.ok);
+  } catch (err) {
+    console.warn(`[EMAIL] Error sending doctor rejection email to ${email}:`, err.message);
+    return false;
+  }
+}

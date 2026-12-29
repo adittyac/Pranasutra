@@ -30,6 +30,9 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().default(465),
   SMTP_USER: optStr(z.string()),
   SMTP_PASS: optStr(z.string()),
+  DOCS_STORAGE_DIR: optStr(z.string()),
+  SETUP_TOKEN_TTL_HOURS: z.coerce.number().default(48),
+  GEOCODE_USER_AGENT: optStr(z.string()).default('Pranasutra/1.0 (https://pranasutra-the-health-care.onrender.com)'),
 });
 
 const parsed = schema.safeParse(process.env);

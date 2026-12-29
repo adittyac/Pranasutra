@@ -60,3 +60,24 @@ Integrity: unique index blocks double booking; atomic stock updates never go neg
 
 ## Not built yet
 Email delivery (invitations, password reset, reminders), email verification, patient MFA, file uploads (lab reports), full camp edit/cancel, medicine-to-prescription linking, QR code on the health card, multi-language, installable PWA, automated test suite, Docker/CI, database-level audit immutability (the app blocks edits; use a restricted DB user in production). Do not store real patient data until these and a professional security review are done. Keep `FIELD_ENC_KEY` backed up separately from the database.
+
+
+## Doctor Self-Registration, International Support & Nearby Camps
+
+### New Routes
+- **`/doctor/apply`** — Public doctor application form with international country selector, PDF/JPG/PNG uploads (max 5 MB, magic-byte verified, AES-256-GCM encrypted outside the public web root), privacy notice, explicit consent, and data-export/deletion requests.
+- **`/doctor/setup?token=...`** — Single-use expiring setup link for approved doctors to set their password before completing TOTP setup.
+- **`GET /api/camps/nearby?lat=&lng=&radiusKm=`** — Geospatial `$geoNear` search sorted by distance (validates `-90..90`, `-180..180`, radius `1..200 km`, max `50` results; user coordinates are never stored).
+- **`POST /api/admin/geocode`** — Server-side geocoding endpoint for administrators.
+
+### New Environment Variables
+- `DOCS_STORAGE_DIR` (optional) — Absolute or relative path outside the public web root for encrypted doctor verification documents.
+- `SETUP_TOKEN_TTL_HOURS` (optional, default `48`) — Expiry window for single-use doctor setup links.
+- `GEOCODE_USER_AGENT` (optional) — User-Agent header sent by the server-side Nominatim geocoder.
+
+### Admin Approval Workflow
+1. Open `/admin` → **Doctor Applications**.
+2. Review applicant details and download encrypted verification documents via short-lived (5-minute) signed tokens.
+3. Tick all 5 verification checklist items (`licenceVerifiedWithCouncil`, `identityConfirmed`, `degreeVerified`, `noDisciplinaryRecord`, `referencesChecked`).
+4. Click **Approve & Send Setup Link** (disabled until all 5 items are checked) or enter a reason and click **Reject Application**.
+5. Use **Purge >90d rejected docs** to enforce the 90-day document retention policy.

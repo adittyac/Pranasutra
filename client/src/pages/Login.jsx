@@ -113,6 +113,11 @@ export default function Login({ forcedRole }) {
               New to Prāṇasūtra? <Link to="/register"><b>Create an account</b></Link>
             </p>
           )}
+          {role === 'doctor' && (
+            <p className="mut" style={{ marginTop: 14 }}>
+              Not registered yet? <Link to="/doctor/apply"><b>Apply as a Doctor</b></Link>
+            </p>
+          )}
         </form>
       </div>
     </div>
