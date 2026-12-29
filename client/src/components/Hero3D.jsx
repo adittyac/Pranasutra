@@ -13,9 +13,9 @@ export default function Hero3D() {
     const height = host.clientHeight || 560;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
-    camera.position.set(0, 2.2, 8.8);
-    camera.lookAt(0, -0.2, 0);
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 120);
+    camera.position.set(0, 3.8, 9.6);
+    camera.lookAt(0, 0, 0);
 
     let renderer;
     try {
@@ -27,54 +27,107 @@ export default function Hero3D() {
     renderer.setSize(width, height);
     host.appendChild(renderer.domElement);
 
-    const group = new THREE.Group();
-    scene.add(group);
+    const universe = new THREE.Group();
+    scene.add(universe);
 
     const updateLayout = (w) => {
       if (w >= 900) {
-        group.position.set(2.1, -0.35, 0);
-        group.rotation.set(0.22, -0.24, -0.05);
-        group.scale.setScalar(1.0);
-      } else if (w >= 640) {
-        group.position.set(1.1, -0.2, 0);
-        group.rotation.set(0.22, -0.18, -0.03);
-        group.scale.setScalar(0.84);
+        universe.position.set(1.6, 0, -0.5);
+        universe.scale.setScalar(1.12);
       } else {
-        group.position.set(0, 1.35, 0);
-        group.rotation.set(0.28, 0, 0);
-        group.scale.setScalar(0.68);
+        universe.position.set(0, 0.6, -1.0);
+        universe.scale.setScalar(0.85);
       }
     };
     updateLayout(width);
 
-    // Interactive 3D harmonic wave field (silk-like glowing lines)
-    const lineCount = 24;
-    const segments = 110;
-    const spanX = 11.5;
-    const spanZ = 5.4;
-    const colors = [0x0b4f6c, 0x157a6e, 0x1b9e77, 0xd4a017];
-    const lines = [];
+    // 1. Spiral Galaxy (3,200 stars with radial color gradient)
+    const starCount = 3200;
+    const arms = 4;
+    const maxRadius = 7.4;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
 
-    for (let i = 0; i < lineCount; i += 1) {
-      const ratio = i / (lineCount - 1);
-      const z = (ratio - 0.5) * spanZ;
-      const positions = new Float32Array((segments + 1) * 3);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const colorCore = new THREE.Color(0xd4a017);   // Saffron Gold core
+    const colorMid = new THREE.Color(0x1b9e77);    // Emerald mid-arms
+    const colorOuter = new THREE.Color(0x0b4f6c);  // Deep Teal outer rim
+    const tmpColor = new THREE.Color();
 
-      // Subtle saffron accent on select center lines, teal/emerald elsewhere
-      const isGold = i === Math.floor(lineCount * 0.45) || i === Math.floor(lineCount * 0.58);
-      const color = isGold ? 0xd4a017 : colors[i % 3];
-      const mat = new THREE.LineBasicMaterial({
-        color,
-        transparent: true,
-        opacity: isGold ? 0.72 : 0.22 + (1 - Math.abs(ratio - 0.5) * 1.8) * 0.42,
-      });
+    for (let i = 0; i < starCount; i += 1) {
+      const i3 = i * 3;
+      const r = Math.pow(Math.random(), 1.35) * maxRadius;
+      const armAngle = ((i % arms) / arms) * Math.PI * 2;
+      const spinAngle = r * 0.85;
 
-      const line = new THREE.Line(geo, mat);
-      group.add(line);
-      lines.push({ line, positions, z, ratio, phase: i * 0.28 });
+      const spread = 0.22 + (r / maxRadius) * 0.68;
+      const rx = (Math.random() - 0.5) * spread * 2.1;
+      const ry = (Math.random() - 0.5) * spread * 0.62;
+      const rz = (Math.random() - 0.5) * spread * 2.1;
+
+      positions[i3] = Math.cos(armAngle + spinAngle) * r + rx;
+      positions[i3 + 1] = ry;
+      positions[i3 + 2] = Math.sin(armAngle + spinAngle) * r + rz;
+
+      const t = r / maxRadius;
+      if (t < 0.38) tmpColor.copy(colorCore).lerp(colorMid, t / 0.38);
+      else tmpColor.copy(colorMid).lerp(colorOuter, (t - 0.38) / 0.62);
+
+      colors[i3] = tmpColor.r;
+      colors[i3 + 1] = tmpColor.g;
+      colors[i3 + 2] = tmpColor.b;
     }
+
+    const galaxyGeo = new THREE.BufferGeometry();
+    galaxyGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    galaxyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const galaxyMat = new THREE.PointsMaterial({
+      size: 0.068,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const galaxy = new THREE.Points(galaxyGeo, galaxyMat);
+    galaxy.rotation.x = 0.26;
+    universe.add(galaxy);
+
+    // 2. Surrounding deep-space starfield shell (slower parallax rotation)
+    const bgCount = 900;
+    const bgPos = new Float32Array(bgCount * 3);
+    for (let i = 0; i < bgCount; i += 1) {
+      const phi = Math.acos(2 * Math.random() - 1);
+      const theta = Math.random() * Math.PI * 2;
+      const rad = 8.5 + Math.random() * 14;
+      bgPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      bgPos[i * 3 + 1] = rad * Math.cos(phi) * 0.68;
+      bgPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+    }
+    const bgGeo = new THREE.BufferGeometry();
+    bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
+    const bgMat = new THREE.PointsMaterial({
+      color: 0x0b4f6c,
+      size: 0.045,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+    });
+    const bgStars = new THREE.Points(bgGeo, bgMat);
+    scene.add(bgStars);
+
+    // 3. Delicate orbital filament rings around the galactic core
+    const ring1Geo = new THREE.TorusGeometry(2.3, 0.01, 10, 128);
+    const ring1Mat = new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.32 });
+    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+    ring1.rotation.x = Math.PI * 0.42;
+    universe.add(ring1);
+
+    const ring2Geo = new THREE.TorusGeometry(3.8, 0.008, 10, 128);
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0x1b9e77, transparent: true, opacity: 0.22 });
+    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+    ring2.rotation.set(Math.PI * 0.56, 0.25, 0);
+    universe.add(ring2);
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     const onPointerMove = (e) => {
@@ -100,38 +153,14 @@ export default function Hero3D() {
     const clock = new THREE.Clock();
 
     const drawFrame = (t) => {
-      pointer.x += (pointer.tx - pointer.x) * 0.06;
-      pointer.y += (pointer.ty - pointer.y) * 0.06;
+      pointer.x += (pointer.tx - pointer.x) * 0.04;
+      pointer.y += (pointer.ty - pointer.y) * 0.04;
 
-      const cursorWorldX = pointer.x * 4.5;
-      const cursorWorldZ = pointer.y * 2.2;
-
-      for (const l of lines) {
-        const arr = l.positions;
-        const edgeFade = Math.sin(l.ratio * Math.PI);
-        for (let s = 0; s <= segments; s += 1) {
-          const u = s / segments;
-          const x = (u - 0.5) * spanX;
-          const dx = x - cursorWorldX;
-          const dz = l.z - cursorWorldZ;
-          const dist = Math.sqrt(dx * dx + dz * dz);
-          // Smooth interactive ripple pushed by cursor
-          const ripple = Math.exp(-dist * dist * 0.28) * Math.sin(dist * 2.6 - t * 3.0) * 0.85;
-          const wave1 = Math.sin(x * 0.65 + t * 0.9 + l.phase) * 0.52;
-          const wave2 = Math.cos(l.z * 0.95 - t * 0.65 + x * 0.28) * 0.34;
-          const envelope = Math.sin(u * Math.PI);
-          const y = (wave1 + wave2 + ripple) * (0.35 + 0.65 * envelope) * (0.45 + 0.55 * edgeFade);
-
-          const idx = s * 3;
-          arr[idx] = x;
-          arr[idx + 1] = y;
-          arr[idx + 2] = l.z;
-        }
-        l.line.geometry.attributes.position.needsUpdate = true;
-      }
-
-      group.rotation.y = -0.22 + pointer.x * 0.14;
-      group.rotation.x = 0.22 + pointer.y * 0.1;
+      galaxy.rotation.y = t * 0.09 + pointer.x * 0.32;
+      galaxy.rotation.x = 0.26 + pointer.y * 0.18;
+      bgStars.rotation.y = t * 0.025 + pointer.x * 0.1;
+      ring1.rotation.z = t * 0.12;
+      ring2.rotation.z = -t * 0.08;
 
       renderer.render(scene, camera);
     };
@@ -146,10 +175,14 @@ export default function Hero3D() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
-      lines.forEach((l) => {
-        l.line.geometry.dispose();
-        l.line.material.dispose();
-      });
+      galaxyGeo.dispose();
+      galaxyMat.dispose();
+      bgGeo.dispose();
+      bgMat.dispose();
+      ring1Geo.dispose();
+      ring1Mat.dispose();
+      ring2Geo.dispose();
+      ring2Mat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
     };
