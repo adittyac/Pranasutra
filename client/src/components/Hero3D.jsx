@@ -3,12 +3,10 @@ import * as THREE from 'three';
 
 export default function Hero3D() {
   const hostRef = useRef(null);
-  const imgRef = useRef(null);
 
   useEffect(() => {
     const host = hostRef.current;
-    const imgEl = imgRef.current;
-    if (!host || !imgEl) return undefined;
+    if (!host) return undefined;
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const width = host.clientWidth || window.innerWidth;
@@ -16,62 +14,63 @@ export default function Hero3D() {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 150);
-    camera.position.z = 12;
+    camera.position.set(0, 1.4, 11.5);
+    camera.lookAt(0, 0, 0);
 
-    let renderer = null;
-    let stars = null;
-    let starGeo = null;
-    let starMat = null;
-
+    let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(width, height);
-      host.appendChild(renderer.domElement);
-
-      const count = 1200;
-      const positions = new Float32Array(count * 3);
-      const colors = new Float32Array(count * 3);
-      const palette = [
-        new THREE.Color(0xffffff),
-        new THREE.Color(0xdbeafe),
-        new THREE.Color(0xf5d0fe),
-        new THREE.Color(0xfef08a),
-        new THREE.Color(0x99f6e4),
-      ];
-
-      for (let i = 0; i < count; i += 1) {
-        const i3 = i * 3;
-        const r = 10 + Math.random() * 48;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i3] = r * Math.sin(phi) * Math.cos(theta);
-        positions[i3 + 1] = r * Math.cos(phi) * 0.72;
-        positions[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-        const c = palette[i % palette.length];
-        colors[i3] = c.r;
-        colors[i3 + 1] = c.g;
-        colors[i3 + 2] = c.b;
-      }
-
-      starGeo = new THREE.BufferGeometry();
-      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-      starMat = new THREE.PointsMaterial({
-        size: 0.14,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-      });
-
-      stars = new THREE.Points(starGeo, starMat);
-      scene.add(stars);
     } catch {
-      renderer = null;
+      return undefined;
     }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    host.appendChild(renderer.domElement);
+
+    const universe = new THREE.Group();
+    scene.add(universe);
+
+    // Pure 3D deep-space starfield + soft glowing nebula dust (no image)
+    const count = 2400;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const palette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0x93c5fd),
+      new THREE.Color(0xe879f9),
+      new THREE.Color(0x5eead4),
+      new THREE.Color(0xfde68a),
+    ];
+
+    for (let i = 0; i < count; i += 1) {
+      const i3 = i * 3;
+      const r = 4 + Math.random() * 44;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i3 + 1] = r * Math.cos(phi) * 0.7;
+      positions[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const c = palette[i % palette.length];
+      colors[i3] = c.r;
+      colors[i3 + 1] = c.g;
+      colors[i3 + 2] = c.b;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const starMat = new THREE.PointsMaterial({
+      size: 0.14,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+
+    const stars = new THREE.Points(starGeo, starMat);
+    universe.add(stars);
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     const onMove = (e) => {
@@ -83,7 +82,6 @@ export default function Hero3D() {
     window.addEventListener('pointermove', onMove, { passive: true });
 
     const onResize = () => {
-      if (!renderer) return;
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || 560;
       camera.aspect = w / h;
@@ -100,15 +98,9 @@ export default function Hero3D() {
       pointer.x += (pointer.tx - pointer.x) * 0.04;
       pointer.y += (pointer.ty - pointer.y) * 0.04;
 
-      const angle = reduceMotion ? 0 : t * 2.1;
-      const scale = 1.28 + (reduceMotion ? 0 : Math.sin(t * 0.25) * 0.04);
-      imgEl.style.transform = `translate3d(${(-pointer.x * 18).toFixed(1)}px, ${(-pointer.y * 12).toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${angle.toFixed(2)}deg)`;
-
-      if (renderer && stars) {
-        stars.rotation.y = (reduceMotion ? 0 : t * 0.06) + pointer.x * 0.28;
-        stars.rotation.x = (reduceMotion ? 0 : t * 0.02) + pointer.y * 0.18;
-        renderer.render(scene, camera);
-      }
+      universe.rotation.y = (reduceMotion ? 0 : t * 0.05) + pointer.x * 0.28;
+      universe.rotation.x = (reduceMotion ? 0 : t * 0.015) + pointer.y * 0.18;
+      renderer.render(scene, camera);
 
       if (!reduceMotion) rafId = requestAnimationFrame(tick);
     };
@@ -118,20 +110,16 @@ export default function Hero3D() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('resize', onResize);
-      if (starGeo) starGeo.dispose();
-      if (starMat) starMat.dispose();
-      if (renderer) {
-        renderer.dispose();
-        if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
-      }
+      starGeo.dispose();
+      starMat.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
     };
   }, []);
 
   return (
     <div className="gl universe-hero" aria-hidden="true">
-      <img ref={imgRef} src="/universe-hero.jpg" alt="" className="universe-hero-img" />
       <div ref={hostRef} style={{ position: 'absolute', inset: 0 }} />
-      <div className="universe-hero-scrim" />
     </div>
   );
 }
