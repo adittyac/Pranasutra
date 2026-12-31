@@ -1,386 +1,356 @@
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-/**
- * "The Thread of Existence" — 3D animated hero background layer.
- * Transparent floating glass sphere containing a sculpted golden tree,
- * an abstract human silhouette, and flowing golden threads illuminated
- * by emerald green and champagne gold lighting.
- */
-export default function Hero3D() {
-  const hostRef = useRef(null);
+export default function ThreadOfExistenceBg() {
+  const containerRef = useRef(null);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return undefined;
+    const container = containerRef.current;
+    if (!container) return;
 
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const width = host.clientWidth || window.innerWidth;
-    const height = host.clientHeight || 560;
-
+    // 1. Scene, Camera & High-Quality Renderer
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.35, 8.6);
+    const camera = new THREE.PerspectiveCamera(
+      40,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 0.25, 8.2);
 
-    let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      return undefined;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
-    host.appendChild(renderer.domElement);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
 
-    // Emerald green & champagne gold lighting rig
-    scene.add(new THREE.AmbientLight(0xd6f5e8, 0.65));
+    // Realistic Environment Reflections for Glass & Gold
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTexture;
 
-    const keyLight = new THREE.DirectionalLight(0xf7e7b4, 2.2); // Champagne gold key
-    keyLight.position.set(5, 6, 6);
-    scene.add(keyLight);
+    // Master Group (positioned right on desktop to frame hero text cleanly)
+    const masterGroup = new THREE.Group();
+    scene.add(masterGroup);
 
-    const emeraldRim = new THREE.DirectionalLight(0x1b9e77, 1.9); // Emerald rim
-    emeraldRim.position.set(-6, 3, -4);
-    scene.add(emeraldRim);
-
-    const coreLight = new THREE.PointLight(0xe6c675, 2.6, 12, 1.5); // Warm gold glow inside sphere
-    coreLight.position.set(0, 0.25, 0.4);
-    scene.add(coreLight);
-
-    const emeraldUnder = new THREE.PointLight(0x10b981, 1.6, 10, 1.5);
-    emeraldUnder.position.set(0, -2.2, 1.5);
-    scene.add(emeraldUnder);
-
-    // Root group positioned gracefully behind the existing hero layout
-    const stage = new THREE.Group();
-    scene.add(stage);
-
-    const updateLayout = (w) => {
-      if (w >= 980) {
-        stage.position.set(2.35, -0.05, 0);
-        stage.scale.setScalar(1.0);
-      } else if (w >= 760) {
-        stage.position.set(1.75, -0.05, -0.4);
-        stage.scale.setScalar(0.86);
+    const updateLayout = () => {
+      if (window.innerWidth >= 1024) {
+        masterGroup.position.set(1.9, -0.05, 0);
+        masterGroup.scale.setScalar(1.0);
       } else {
-        stage.position.set(0, 1.15, -0.8);
-        stage.scale.setScalar(0.68);
+        masterGroup.position.set(0, -0.35, -1.0);
+        masterGroup.scale.setScalar(0.72);
       }
     };
-    updateLayout(width);
+    updateLayout();
 
-    const disposables = [];
-    const track = (obj) => {
-      disposables.push(obj);
-      return obj;
+    // 2. Emerald Green & Champagne Gold Studio Lighting
+    scene.add(new THREE.AmbientLight(0xdaf7ec, 0.45));
+
+    const goldKey = new THREE.DirectionalLight(0xf6dfa9, 2.8);
+    goldKey.position.set(5, 7, 5);
+    scene.add(goldKey);
+
+    const emeraldRim = new THREE.PointLight(0x10b981, 22, 24);
+    emeraldRim.position.set(-5.5, -2.5, 4);
+    scene.add(emeraldRim);
+
+    const warmFill = new THREE.PointLight(0xd4a957, 16, 20);
+    warmFill.position.set(3.5, -3.5, -3.5);
+    scene.add(warmFill);
+
+    const topGlow = new THREE.PointLight(0xeefcf6, 12, 18);
+    topGlow.position.set(0, 6, -2);
+    scene.add(topGlow);
+
+    // 3. Realistic Materials
+    const champagneGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c37b,
+      metalness: 0.96,
+      roughness: 0.18,
+      emissive: 0x3b2a08,
+      emissiveIntensity: 0.28,
+    });
+
+    const glowingThreadGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xf7e1ad,
+      metalness: 0.85,
+      roughness: 0.12,
+      emissive: 0xe8bc66,
+      emissiveIntensity: 1.15,
+      transparent: true,
+      opacity: 0.9,
+    });
+
+    const glowingThreadEmeraldMat = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      metalness: 0.35,
+      roughness: 0.2,
+      emissive: 0x059669,
+      emissiveIntensity: 1.2,
+      transparent: true,
+      opacity: 0.82,
+    });
+
+    const glassSphereMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6f8f1,
+      transparent: true,
+      opacity: 0.18,
+      metalness: 0.05,
+      roughness: 0.04,
+      transmission: 0.94,
+      thickness: 0.85,
+      ior: 1.5,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.6,
+      depthWrite: false,
+    });
+
+    const humanGlowMat = new THREE.MeshPhysicalMaterial({
+      color: 0xa7f3d0,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.85,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.2,
+      metalness: 0.1,
+      clearcoat: 0.8,
+    });
+
+    // 4. Outer Realistic Glass Sphere
+    const sphereGeo = new THREE.SphereGeometry(2.35, 96, 96);
+    const glassSphere = new THREE.Mesh(sphereGeo, glassSphereMat);
+    masterGroup.add(glassSphere);
+
+    // 5. Organic Recursive Golden Tree (Trunk, Branches, Twigs & Roots)
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(0, -1.18, 0);
+
+    const createTaperedBranch = (start, end, rStart, rEnd, curveOffset = 0.12) => {
+      const mid = new THREE.Vector3().lerpVectors(start, end, 0.5);
+      mid.x += (Math.random() - 0.5) * curveOffset;
+      mid.z += (Math.random() - 0.5) * curveOffset;
+
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      const geo = new THREE.TubeGeometry(curve, 12, (rStart + rEnd) * 0.5, 10, false);
+      const mesh = new THREE.Mesh(geo, champagneGoldMat);
+      treeGroup.add(mesh);
     };
 
-    // Shared materials
-    const goldMat = track(
-      new THREE.MeshStandardMaterial({
-        color: 0xe2c16b,
-        emissive: 0x6b4e0d,
-        emissiveIntensity: 0.35,
-        metalness: 0.85,
-        roughness: 0.26,
-      })
-    );
+    const growBranch = (origin, direction, length, radius, depth) => {
+      const end = origin.clone().addScaledVector(direction, length);
+      createTaperedBranch(origin, end, radius, radius * 0.62, length * 0.22);
 
-    const champagneMat = track(
-      new THREE.MeshStandardMaterial({
-        color: 0xf4e3b2,
-        emissive: 0x8a6d24,
-        emissiveIntensity: 0.42,
-        metalness: 0.78,
-        roughness: 0.2,
-      })
-    );
+      if (depth <= 0) {
+        // Golden leaf/bud spark at branch tip
+        const bud = new THREE.Mesh(
+          new THREE.SphereGeometry(0.028 + Math.random() * 0.02, 8, 8),
+          glowingThreadGoldMat
+        );
+        bud.position.copy(end);
+        treeGroup.add(bud);
+        return;
+      }
 
-    const emeraldMat = track(
-      new THREE.MeshStandardMaterial({
-        color: 0x1b9e77,
-        emissive: 0x0b4f3a,
-        emissiveIntensity: 0.45,
-        metalness: 0.4,
-        roughness: 0.35,
-      })
-    );
-
-    // 1. Floating transparent glass sphere
-    const sphereGeo = track(new THREE.SphereGeometry(2.15, 48, 48));
-    const sphereMat = track(
-      new THREE.MeshPhysicalMaterial({
-        color: 0xd6f5e8,
-        transparent: true,
-        opacity: 0.13,
-        roughness: 0.08,
-        metalness: 0.1,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
-    );
-    const glassSphere = new THREE.Mesh(sphereGeo, sphereMat);
-    stage.add(glassSphere);
-
-    // Subtle glass rim halo ring
-    const haloGeo = track(new THREE.TorusGeometry(2.18, 0.014, 16, 128));
-    const haloMat = track(
-      new THREE.MeshBasicMaterial({
-        color: 0xe6c675,
-        transparent: true,
-        opacity: 0.42,
-      })
-    );
-    const haloRing = new THREE.Mesh(haloGeo, haloMat);
-    haloRing.rotation.x = Math.PI * 0.46;
-    stage.add(haloRing);
-
-    const innerGroup = new THREE.Group();
-    stage.add(innerGroup);
-
-    // 2. Sculpted Golden Tree (trunk + curved branches)
-    const addBranch = (pts, radius) => {
-      const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-      const geo = track(new THREE.TubeGeometry(curve, 22, radius, 8, false));
-      innerGroup.add(new THREE.Mesh(geo, goldMat));
+      const subCount = depth === 3 ? 3 : 2;
+      for (let i = 0; i < subCount; i++) {
+        const angleY = (i - (subCount - 1) / 2) * (0.75 + Math.random() * 0.35);
+        const angleZ = (Math.random() - 0.5) * 0.9;
+        const newDir = direction
+          .clone()
+          .applyAxisAngle(new THREE.Vector3(0, 0, 1), angleY)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), angleZ)
+          .normalize();
+        growBranch(end, newDir, length * (0.72 + Math.random() * 0.12), radius * 0.65, depth - 1);
+      }
     };
 
-    // Main trunk rising from the lower curve of the sphere
-    addBranch(
-      [
-        [0, -1.55, 0],
-        [-0.06, -0.95, 0.04],
-        [0.04, -0.35, -0.02],
-        [0, 0.25, 0],
-      ],
-      0.085
-    );
+    // Main trunk + canopy
+    createTaperedBranch(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1.05, 0), 0.13, 0.09, 0.08);
+    growBranch(new THREE.Vector3(0, 1.0, 0), new THREE.Vector3(-0.45, 0.88, 0.15).normalize(), 0.72, 0.068, 3);
+    growBranch(new THREE.Vector3(0, 1.02, 0), new THREE.Vector3(0.48, 0.86, -0.15).normalize(), 0.74, 0.068, 3);
+    growBranch(new THREE.Vector3(0, 1.05, 0), new THREE.Vector3(0.05, 0.98, 0.28).normalize(), 0.68, 0.06, 2);
 
-    // Roots gently cradling the base of the sphere
-    const rootDefs = [
-      [[0, -1.45, 0], [-0.45, -1.62, 0.2], [-0.9, -1.58, 0.35]],
-      [[0, -1.45, 0], [0.45, -1.62, -0.18], [0.92, -1.56, -0.3]],
-      [[0, -1.45, 0], [-0.25, -1.64, -0.42], [-0.55, -1.6, -0.78]],
-      [[0, -1.45, 0], [0.28, -1.64, 0.44], [0.62, -1.58, 0.8]],
+    // Spreading organic roots
+    const rootDirs = [
+      new THREE.Vector3(-0.85, -0.25, 0.3),
+      new THREE.Vector3(0.85, -0.22, -0.25),
+      new THREE.Vector3(-0.45, -0.28, -0.65),
+      new THREE.Vector3(0.5, -0.25, 0.65),
+      new THREE.Vector3(0.05, -0.32, 0.85),
     ];
-    rootDefs.forEach((pts) => addBranch(pts, 0.032));
+    rootDirs.forEach((d) => {
+      growBranch(new THREE.Vector3(0, 0.08, 0), d.normalize(), 0.62, 0.062, 1);
+    });
 
-    // Graceful canopy branches
-    const branchDefs = [
-      [[0, -0.05, 0], [-0.45, 0.42, 0.22], [-0.92, 0.88, 0.38]],
-      [[0, -0.02, 0], [0.48, 0.48, -0.18], [0.98, 0.92, -0.32]],
-      [[0, 0.05, 0], [-0.22, 0.62, -0.36], [-0.48, 1.15, -0.62]],
-      [[0, 0.08, 0], [0.24, 0.68, 0.34], [0.56, 1.18, 0.56]],
-      [[0, 0.2, 0], [-0.08, 0.82, 0.06], [0.05, 1.32, -0.05]],
-      [[-0.45, 0.42, 0.22], [-0.72, 0.56, -0.18], [-1.05, 0.72, -0.42]],
-      [[0.48, 0.48, -0.18], [0.76, 0.6, 0.22], [1.08, 0.76, 0.46]],
-      [[-0.22, 0.62, -0.36], [-0.62, 0.96, -0.15]],
-      [[0.24, 0.68, 0.34], [0.68, 1.0, 0.14]],
+    masterGroup.add(treeGroup);
+
+    // 6. Sculpted Luminous Human Silhouette (standing gently at the base)
+    const humanGroup = new THREE.Group();
+    humanGroup.position.set(0.0, -0.85, 0.42);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), humanGlowMat);
+    head.scale.set(0.9, 1.15, 0.95);
+    head.position.y = 0.78;
+    humanGroup.add(head);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.44, 20), humanGlowMat);
+    torso.scale.set(1.2, 1.0, 0.75);
+    torso.position.y = 0.42;
+    humanGroup.add(torso);
+
+    // Arms slightly open
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.34, 12), humanGlowMat);
+    leftArm.position.set(-0.18, 0.39, 0);
+    leftArm.rotation.z = -0.38;
+    humanGroup.add(leftArm);
+
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.34, 12), humanGlowMat);
+    rightArm.position.set(0.18, 0.39, 0);
+    rightArm.rotation.z = 0.38;
+    humanGroup.add(rightArm);
+
+    // Legs
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.42, 12), humanGlowMat);
+    leftLeg.position.set(-0.065, 0.03, 0);
+    humanGroup.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.42, 12), humanGlowMat);
+    rightLeg.position.set(0.065, 0.03, 0);
+    humanGroup.add(rightLeg);
+
+    masterGroup.add(humanGroup);
+
+    // 7. Flowing Golden & Emerald Orbiting Threads
+    const threadsGroup = new THREE.Group();
+    const threadConfigs = [
+      { r: 2.05, tilt: 0.45, wave: 0.32, freq: 2, thick: 0.014, mat: glowingThreadGoldMat },
+      { r: 2.55, tilt: -0.38, wave: 0.28, freq: 3, thick: 0.011, mat: glowingThreadGoldMat },
+      { r: 1.75, tilt: 0.65, wave: 0.25, freq: 2, thick: 0.01, mat: glowingThreadEmeraldMat },
+      { r: 2.25, tilt: -0.55, wave: 0.35, freq: 2, thick: 0.009, mat: glowingThreadEmeraldMat },
     ];
-    branchDefs.forEach((pts, idx) => addBranch(pts, idx < 5 ? 0.042 : 0.026));
 
-    // Canopy emerald & champagne gold leaf-glow nodes
-    const canopyCount = 240;
-    const canopyPos = new Float32Array(canopyCount * 3);
-    const canopyCol = new Float32Array(canopyCount * 3);
-    const cGold = new THREE.Color(0xf5dc93);
-    const cEmerald = new THREE.Color(0x34d399);
-    for (let i = 0; i < canopyCount; i += 1) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const rad = 0.55 + Math.random() * 0.88;
-      canopyPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta) * 1.15;
-      canopyPos[i * 3 + 1] = 0.78 + rad * Math.cos(phi) * 0.58;
-      canopyPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta) * 1.05;
-      const c = i % 3 === 0 ? cEmerald : cGold;
-      canopyCol[i * 3] = c.r;
-      canopyCol[i * 3 + 1] = c.g;
-      canopyCol[i * 3 + 2] = c.b;
-    }
-    const canopyGeo = track(new THREE.BufferGeometry());
-    canopyGeo.setAttribute('position', new THREE.BufferAttribute(canopyPos, 3));
-    canopyGeo.setAttribute('color', new THREE.BufferAttribute(canopyCol, 3));
-    const canopyMat = track(
-      new THREE.PointsMaterial({
-        size: 0.068,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.88,
-        depthWrite: false,
-      })
-    );
-    innerGroup.add(new THREE.Points(canopyGeo, canopyMat));
-
-    // 3. Abstract Human Silhouette nestled peacefully near the tree trunk
-    const figure = new THREE.Group();
-    figure.position.set(0.36, -1.06, 0.42);
-    figure.rotation.y = -0.35;
-
-    const headGeo = track(new THREE.SphereGeometry(0.115, 24, 24));
-    const head = new THREE.Mesh(headGeo, champagneMat);
-    head.position.set(0, 0.48, 0);
-    figure.add(head);
-
-    const torsoGeo = track(new THREE.CylinderGeometry(0.085, 0.21, 0.62, 20));
-    const torso = new THREE.Mesh(torsoGeo, emeraldMat);
-    torso.position.set(0, 0.08, 0);
-    figure.add(torso);
-
-    // Graceful sweeping arms reaching toward the golden tree
-    const armLeft = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.07, 0.3, 0),
-      new THREE.Vector3(-0.24, 0.4, 0.08),
-      new THREE.Vector3(-0.36, 0.56, -0.05),
-    ]);
-    const armLeftGeo = track(new THREE.TubeGeometry(armLeft, 16, 0.028, 8, false));
-    figure.add(new THREE.Mesh(armLeftGeo, champagneMat));
-
-    const armRight = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.07, 0.3, 0),
-      new THREE.Vector3(0.22, 0.36, 0.1),
-      new THREE.Vector3(0.32, 0.48, 0.22),
-    ]);
-    const armRightGeo = track(new THREE.TubeGeometry(armRight, 16, 0.028, 8, false));
-    figure.add(new THREE.Mesh(armRightGeo, champagneMat));
-
-    innerGroup.add(figure);
-
-    // 4. Flowing Golden Threads weaving inside and around the sphere
-    const threadGroup = new THREE.Group();
-    stage.add(threadGroup);
-
-    const threadCount = 6;
-    for (let t = 0; t < threadCount; t += 1) {
+    threadConfigs.forEach((cfg) => {
       const pts = [];
-      const phase = (t / threadCount) * Math.PI * 2;
-      const radBase = t < 3 ? 1.55 + t * 0.14 : 2.38 + (t - 3) * 0.22;
-      const segs = 90;
-      for (let i = 0; i <= segs; i += 1) {
-        const u = (i / segs) * Math.PI * 2;
-        const r = radBase + Math.sin(u * 3 + phase) * 0.16;
-        const x = Math.cos(u + phase * 0.5) * r;
-        const y = Math.sin(u * 2 + phase) * (t < 3 ? 0.82 : 0.64);
-        const z = Math.sin(u + phase * 0.5) * r;
+      for (let t = 0; t <= Math.PI * 2; t += 0.08) {
+        const x = Math.cos(t) * cfg.r;
+        const y = Math.sin(t * cfg.freq) * cfg.wave + Math.sin(t) * cfg.tilt;
+        const z = Math.sin(t) * cfg.r;
         pts.push(new THREE.Vector3(x, y, z));
       }
       const curve = new THREE.CatmullRomCurve3(pts, true);
-      const geo = track(new THREE.TubeGeometry(curve, 120, t < 3 ? 0.011 : 0.009, 6, true));
-      const mat = track(
-        new THREE.MeshBasicMaterial({
-          color: t % 2 === 0 ? 0xf3dc9b : 0x34d399,
-          transparent: true,
-          opacity: t < 3 ? 0.72 : 0.45,
-        })
-      );
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.rotation.set(0.28 * (t - 2.5), phase * 0.3, 0.18 * (t % 3));
-      threadGroup.add(mesh);
-    }
+      const geo = new THREE.TubeGeometry(curve, 160, cfg.thick, 8, true);
+      threadsGroup.add(new THREE.Mesh(geo, cfg.mat));
+    });
+    masterGroup.add(threadsGroup);
 
-    // 5. Floating ambient golden & emerald dust particles
-    const dustCount = 260;
-    const dustPos = new Float32Array(dustCount * 3);
-    const dustCol = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i += 1) {
-      const rad = 2.6 + Math.random() * 5.2;
+    // 8. Soft Bokeh Floating Particles (Canvas Radial Texture)
+    const createBokehTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255, 244, 210, 1)');
+      grad.addColorStop(0.35, 'rgba(230, 195, 123, 0.7)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    };
+
+    const particleCount = 220;
+    const pPositions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const r = 1.2 + Math.random() * 3.2;
       const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 6.5;
-      dustPos[i * 3] = Math.cos(theta) * rad;
-      dustPos[i * 3 + 1] = y;
-      dustPos[i * 3 + 2] = Math.sin(theta) * rad * 0.7;
-      const c = i % 3 === 0 ? cEmerald : cGold;
-      dustCol[i * 3] = c.r;
-      dustCol[i * 3 + 1] = c.g;
-      dustCol[i * 3 + 2] = c.b;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      pPositions[i * 3 + 2] = r * Math.cos(phi);
     }
-    const dustGeo = track(new THREE.BufferGeometry());
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
-    const dustMat = track(
-      new THREE.PointsMaterial({
-        size: 0.055,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.7,
-        depthWrite: false,
-      })
-    );
-    const dust = new THREE.Points(dustGeo, dustMat);
-    scene.add(dust);
 
-    // Subtle pointer & scroll parallax state
-    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-    let scrollTarget = 0;
-    let scrollCur = 0;
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    const pMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: createBokehTexture(),
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    masterGroup.add(particles);
 
-    const onPointerMove = (e) => {
-      const w = Math.max(window.innerWidth, 1);
-      const h = Math.max(window.innerHeight, 1);
-      pointer.tx = (e.clientX / w - 0.5) * 2;
-      pointer.ty = (e.clientY / h - 0.5) * 2;
-    };
+    // 9. Smooth Scroll & Resize
+    let scrollY = window.scrollY;
     const onScroll = () => {
-      scrollTarget = Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1.5);
+      scrollY = window.scrollY;
     };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
 
     const onResize = () => {
-      const w = host.clientWidth || window.innerWidth;
-      const h = host.clientHeight || 560;
-      camera.aspect = w / h;
+      camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      updateLayout(w);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateLayout();
     };
     window.addEventListener('resize', onResize);
 
-    let rafId = 0;
+    // 10. Animation Loop
     const clock = new THREE.Clock();
+    let frameId;
+    const animate = () => {
+      frameId = requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
 
-    const drawFrame = (t) => {
-      pointer.x += (pointer.tx - pointer.x) * 0.045;
-      pointer.y += (pointer.ty - pointer.y) * 0.045;
-      scrollCur += (scrollTarget - scrollCur) * 0.06;
+      treeGroup.rotation.y = Math.sin(t * 0.2) * 0.12;
+      threadsGroup.rotation.y = t * 0.14;
+      threadsGroup.rotation.z = Math.sin(t * 0.2) * 0.09;
+      particles.rotation.y = -t * 0.04;
+      humanGroup.position.y = -0.85 + Math.sin(t * 1.1) * 0.03;
 
-      // Subtle floating, rotation & scroll-based movement
-      innerGroup.rotation.y = t * 0.14 + pointer.x * 0.25 + scrollCur * 0.6;
-      threadGroup.rotation.y = -t * 0.12 - pointer.x * 0.18;
-      threadGroup.rotation.x = Math.sin(t * 0.28) * 0.1 + scrollCur * 0.25;
-      haloRing.rotation.z = t * 0.16;
-
-      stage.position.y = (window.innerWidth < 760 ? 1.15 : -0.05) + Math.sin(t * 0.85) * 0.12 - scrollCur * 0.65;
-      stage.rotation.x = pointer.y * 0.14;
-      dust.rotation.y = t * 0.03 + pointer.x * 0.08;
-      dust.position.y = -scrollCur * 0.5;
+      const scrollFactor = Math.min(scrollY / (document.body.scrollHeight || 1), 1);
+      masterGroup.position.y = Math.sin(t * 0.7) * 0.07 - scrollFactor * 0.55;
+      masterGroup.rotation.x = scrollFactor * 0.24;
+      masterGroup.rotation.y = scrollFactor * 0.6;
 
       renderer.render(scene, camera);
-    };
-
-    const animate = () => {
-      drawFrame(clock.getElapsedTime());
-      if (!reduceMotion) rafId = requestAnimationFrame(animate);
     };
     animate();
 
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('pointermove', onPointerMove);
+      cancelAnimationFrame(frameId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
-      disposables.forEach((d) => d?.dispose?.());
+      envTexture.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
-      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
     };
   }, []);
 
-  return <div ref={hostRef} className="gl thread-hero" aria-hidden="true" />;
+  return (
+    <div
+      ref={containerRef}
+      aria-hidden="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: -1,
+        pointerEvents: 'none',
+        overflow: 'hidden',
+      }}
+    />
+  );
 }
