@@ -5,7 +5,7 @@ const { Schema, model } = mongoose;
 
 // Sensitive text fields are encrypted at rest (AES-256-GCM) and decrypted transparently when read.
 const E = (opts = {}) => ({ type: String, set: (v) => enc(v), get: (v) => dec(v), ...opts });
-const hide = (_doc, ret) => { delete ret.passwordHash; delete ret.mfaSecret; delete ret.failedLogins; delete ret.lastTotpStep; delete ret.lockUntil; delete ret.__v; return ret; };
+const hide = (_doc, ret) => { delete ret.passwordHash; delete ret.mfaSecret; delete ret.failedLogins; delete ret.lastTotpStep; delete ret.lockUntil; if (ret.photo) { ret.hasPhoto = Boolean(ret.photo.storageKey); delete ret.photo; } else { ret.hasPhoto = false; } delete ret.__v; return ret; };
 const J = { toJSON: { getters: true, transform: hide }, toObject: { getters: true } };
 
 const userSchema = new Schema({
@@ -26,6 +26,13 @@ const userSchema = new Schema({
   lastTotpStep: { type: Number, default: 0 },            // blocks reuse of a code
   welcomeEmailSent: { type: Boolean, default: false },
   patientId: { type: String, unique: true, sparse: true },
+  photo: {
+    storageKey: { type: String, select: false },
+    mimeType: { type: String, enum: ['image/jpeg', 'image/png'] },
+    size: { type: Number, max: 2 * 1024 * 1024 },
+    sha256: { type: String },
+    uploadedAt: { type: Date },
+  },
   specialization: String,
   country: { type: String, maxlength: 8 },
   setupTokenHash: { type: String, select: false },

@@ -15,6 +15,7 @@ import { totpVerify } from './crypto.js';
 import { mount } from './extra.js';
 import { mountDoctorApps } from './doctorApps.js';
 import { mountCampsGeo } from './campsGeo.js';
+import { mountPatientPhoto } from './patientPhoto.js';
 import { sendPatientWelcomeEmail } from './services/emailService.js';
 import { requireAuth, requireRole, originCheck, validate, errorHandler, sanitize, audit, uaFingerprint, SESSION_COOKIE, clinicDate } from './middleware.js';
 
@@ -335,7 +336,7 @@ app.patch('/api/admin/doctors/:id', requireAuth, requireRole('admin'), validate(
 });
 
 // ---------- PATIENT: profile, reschedule, notifications (own data only) ----------
-const PROFILE_FIELDS = 'name email phone dob gender address emergencyName emergencyPhone allergies conditions patientId createdAt';
+const PROFILE_FIELDS = 'name email phone dob gender address emergencyName emergencyPhone allergies conditions patientId photo.storageKey createdAt';
 app.get('/api/patients/profile', requireAuth, requireRole('patient'), async (req, res, next) => {
   try { ok(res, await User.findById(req.session.userId).select(PROFILE_FIELDS)); } catch (e) { next(e); }
 });
@@ -347,6 +348,7 @@ app.patch('/api/patients/profile', requireAuth, requireRole('patient'), validate
   try {
     if (req.body.dob && new Date(req.body.dob) > new Date()) return res.status(400).json({ success: false, message: 'Date of birth cannot be in the future' });
     const u = await User.findById(req.session.userId).select(PROFILE_FIELDS);
+    if (!u?.photo?.storageKey) return res.status(400).json({ success: false, message: 'Please upload a profile photo before saving your profile.' });
     u.set(req.body); await u.save(); // whitelisted fields only; encrypted fields are encrypted by their setters
     await audit(req, 'profile.update', req.session.userId); ok(res, u, 'Profile updated');
   } catch (e) { next(e); }
@@ -382,6 +384,7 @@ app.post('/api/notifications/read-all', requireAuth, async (req, res, next) => {
 mount(app, { ok, authLimiter });
 mountDoctorApps(app, { ok });
 mountCampsGeo(app, { ok });
+mountPatientPhoto(app, { ok });
 
 // Serve built React frontend in production (single-origin deployment)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

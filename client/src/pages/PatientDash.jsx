@@ -131,9 +131,33 @@ function History({ appts, rx }) {
   return <div className="card"><h3>Medical history timeline</h3><ol className="timeline">{items.map((i, n) => <li key={n}><span className="dot">{i.k}</span><div><b>{i.title}</b><p>{fmt(i.t)} · {i.sub}</p></div></li>)}</ol></div>;
 }
 
+function usePatientPhoto(hasPhoto, key = 0) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!hasPhoto) { setUrl(''); return undefined; }
+    let active = true;
+    let objUrl = '';
+    fetch('/api/patients/photo', { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (active && b) {
+          objUrl = URL.createObjectURL(b);
+          setUrl(objUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [hasPhoto, key]);
+  return url;
+}
+
 function HealthCard({ user }) {
   const [p, setP] = useState(null);
   useEffect(() => { api('/patients/profile').then(setP).catch(() => {}); }, []);
+  const photoUrl = usePatientPhoto(p?.hasPhoto);
   return (<div>
     <div className="hcard" id="hc">
       <div className="hc-top">
@@ -142,12 +166,23 @@ function HealthCard({ user }) {
         </span>
         <small>Digital Health Card</small>
       </div>
-      <div className="hc-name">{user.name}</div>
-      <div className="hc-id">{user.patientId}</div>
+      <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+        {photoUrl ? (
+          <img src={photoUrl} alt={user.name} style={{ width: 64, height: 64, borderRadius: 10, objectFit: 'cover', border: '1.5px solid #D4A017', flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: 64, height: 64, borderRadius: 10, background: 'rgba(255,255,255,0.14)', border: '1.5px dashed rgba(212,160,23,0.7)', display: 'grid', placeItems: 'center', fontSize: 11, textAlign: 'center', flexShrink: 0 }}>
+            Upload in Profile
+          </div>
+        )}
+        <div>
+          <div className="hc-name">{user.name}</div>
+          <div className="hc-id">{user.patientId}</div>
+        </div>
+      </div>
       <div className="hc-meta"><span>DOB: {p?.dob || '—'}</span><span>Gender: {p?.gender || '—'}</span></div>
       <div className="hc-foot">The Thread of Life, for a Healthier Tomorrow</div>
     </div>
-    <p className="mut" style={{ maxWidth: 420 }}>Show this card at camp check-in. It contains only your name and patient ID. It does not hold any medical information.</p>
+    <p className="mut" style={{ maxWidth: 420 }}>Show this card at camp check-in. Your photo is encrypted at rest and served only to your signed-in session.</p>
     <button className="btn sm out noprint" onClick={() => window.print()}>Print card</button>
   </div>);
 }
@@ -161,16 +196,61 @@ function Notifications({ notes, reload }) {
 
 function Profile() {
   const [f, setF] = useState(null); const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
-  useEffect(() => { api('/patients/profile').then((p) => setF({ name: p.name || '', phone: p.phone || '', dob: p.dob || '', gender: p.gender || '', address: p.address || '', allergies: p.allergies || '', conditions: p.conditions || '', emergencyName: p.emergencyName || '', emergencyPhone: p.emergencyPhone || '', email: p.email })).catch(() => {}); }, []);
+  const [hasPhoto, setHasPhoto] = useState(false); const [photoVer, setPhotoVer] = useState(0); const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    api('/patients/profile').then((p) => {
+      setHasPhoto(Boolean(p.hasPhoto));
+      setF({ name: p.name || '', phone: p.phone || '', dob: p.dob || '', gender: p.gender || '', address: p.address || '', allergies: p.allergies || '', conditions: p.conditions || '', emergencyName: p.emergencyName || '', emergencyPhone: p.emergencyPhone || '', email: p.email });
+    }).catch(() => {});
+  }, []);
+  const photoUrl = usePatientPhoto(hasPhoto, photoVer);
   if (!f) return <p className="mut">Loading…</p>;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const uploadPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr(''); setMsg('');
+    if (!['image/jpeg', 'image/png'].includes(file.type)) { setErr('Only JPG and PNG images are allowed.'); return; }
+    if (file.size > 2 * 1024 * 1024) { setErr('Photo must be 2 MB or smaller.'); return; }
+    const fd = new FormData();
+    fd.append('photo', file);
+    setUploading(true);
+    try {
+      const res = await fetch('/api/patients/photo', { method: 'POST', credentials: 'include', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Upload failed.');
+      setHasPhoto(true);
+      setPhotoVer((v) => v + 1);
+      setMsg('Photo uploaded and encrypted securely.');
+    } catch (ex) {
+      setErr(fmtErr(ex));
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
   const save = async (e) => {
     e.preventDefault(); setErr(''); setMsg('');
+    if (!hasPhoto) { setErr('Please upload your profile photo first (required for your Digital Health Card).'); return; }
     const { email, ...body } = f;
     try { await api('/patients/profile', { method: 'PATCH', body }); setMsg('Profile saved.'); } catch (ex) { setErr(fmtErr(ex)); }
   };
   return (
     <form className="card" onSubmit={save} noValidate style={{ maxWidth: 640 }}><h3>My profile</h3>
+      <div className="row" style={{ gap: 16, alignItems: 'center', margin: '12px 0 18px', padding: 14, background: 'var(--bg)', borderRadius: 10, border: '1px solid var(--bd)' }}>
+        {photoUrl ? (
+          <img src={photoUrl} alt="Your profile" style={{ width: 72, height: 72, borderRadius: 12, objectFit: 'cover', border: '1.5px solid var(--gold)', flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: 72, height: 72, borderRadius: 12, border: '1.5px dashed var(--bad)', display: 'grid', placeItems: 'center', fontSize: 11, textAlign: 'center', color: 'var(--mut)', flexShrink: 0 }}>
+            Required
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 180 }}>
+          <label htmlFor="p-photo" style={{ margin: '0 0 6px' }}>Profile &amp; Health Card Photo (Required, JPG/PNG, max 2 MB)</label>
+          <input id="p-photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={uploadPhoto} disabled={uploading} />
+          <small className="mut">Encrypted at rest with AES-256-GCM outside the public web root. Only visible to your authenticated session.</small>
+        </div>
+      </div>
       <label htmlFor="pe">Email (cannot be changed here)</label><input id="pe" value={f.email} disabled />
       <label htmlFor="pn">Full name</label><input id="pn" value={f.name} onChange={set('name')} maxLength={100} />
       <div className="row"><div style={{ flex: 1, minWidth: 160 }}><label htmlFor="pp">Phone</label><input id="pp" inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={15} placeholder="+919876543210" /></div>
