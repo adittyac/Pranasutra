@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
 /**
- * Unique 3D Hero Centerpiece: "Prāṇasūtra Vital Helix"
- * Intertwined champagne-gold & emerald-green double-helix ribbons
- * connected by luminous golden rungs inside a rotating crystal lattice.
+ * Realistic 3D Indian Traditional Brass Diya (Oil Lamp)
+ * Sculpted antique brass bowl, lotus-petal pedestal, glowing oil,
+ * flickering 3D flame, and subtle sacred mandala halo.
  */
 export default function Hero3D() {
   const hostRef = useRef(null);
@@ -18,8 +18,9 @@ export default function Hero3D() {
     const height = host.clientHeight || 560;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.2, 8.8);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    camera.position.set(0, 1.35, 7.6);
+    camera.lookAt(0, 0.1, 0);
 
     let renderer;
     try {
@@ -35,33 +36,34 @@ export default function Hero3D() {
     renderer.setSize(width, height);
     host.appendChild(renderer.domElement);
 
-    // Studio lighting: Champagne gold key + Emerald rim
-    scene.add(new THREE.AmbientLight(0xd6f5e8, 0.75));
-    const goldKey = new THREE.DirectionalLight(0xf6dfa9, 2.2);
-    goldKey.position.set(5, 6, 6);
-    scene.add(goldKey);
+    // Warm studio lighting for realistic brushed brass
+    scene.add(new THREE.AmbientLight(0xfff1d6, 0.65));
 
-    const emeraldRim = new THREE.DirectionalLight(0x1b9e77, 1.9);
-    emeraldRim.position.set(-6, -2, 4);
+    const keyLight = new THREE.DirectionalLight(0xffe6b3, 2.2);
+    keyLight.position.set(4, 6, 5);
+    scene.add(keyLight);
+
+    const emeraldRim = new THREE.DirectionalLight(0x1b9e77, 1.25);
+    emeraldRim.position.set(-5, 2, -4);
     scene.add(emeraldRim);
 
-    const coreGlow = new THREE.PointLight(0xe5c16c, 2.4, 14);
-    coreGlow.position.set(1.5, 0.5, 2.5);
-    scene.add(coreGlow);
+    const flameLight = new THREE.PointLight(0xff9e2c, 3.2, 12);
+    flameLight.position.set(2.2, 1.15, 0.6);
+    scene.add(flameLight);
 
     const stage = new THREE.Group();
     scene.add(stage);
 
     const updateLayout = (w) => {
       if (w >= 960) {
-        stage.position.set(2.35, -0.05, 0);
-        stage.scale.setScalar(1.0);
+        stage.position.set(2.2, -0.35, 0);
+        stage.scale.setScalar(1.05);
       } else if (w >= 760) {
-        stage.position.set(1.65, -0.05, -0.3);
-        stage.scale.setScalar(0.85);
+        stage.position.set(1.5, -0.3, -0.3);
+        stage.scale.setScalar(0.88);
       } else {
-        stage.position.set(0, 1.15, -0.8);
-        stage.scale.setScalar(0.68);
+        stage.position.set(0, 0.85, -0.7);
+        stage.scale.setScalar(0.72);
       }
     };
     updateLayout(width);
@@ -72,155 +74,176 @@ export default function Hero3D() {
       return x;
     };
 
-    const goldMat = track(
+    const brassMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0xe6c37b,
-        emissive: 0x6b4e0d,
-        emissiveIntensity: 0.45,
+        color: 0xd4a243,
+        emissive: 0x3a2404,
+        emissiveIntensity: 0.25,
+        metalness: 0.86,
+        roughness: 0.24,
+      })
+    );
+
+    const darkBrassMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0x9c6e1e,
         metalness: 0.88,
-        roughness: 0.18,
+        roughness: 0.34,
       })
     );
-    const emeraldMat = track(
+
+    const oilMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0x1b9e77,
-        emissive: 0x0b4f3a,
-        emissiveIntensity: 0.55,
-        metalness: 0.45,
-        roughness: 0.25,
-      })
-    );
-    const rungMat = track(
-      new THREE.MeshBasicMaterial({
-        color: 0xf7e1ad,
-        transparent: true,
-        opacity: 0.78,
+        color: 0xb87314,
+        emissive: 0x6b3a05,
+        emissiveIntensity: 0.4,
+        metalness: 0.2,
+        roughness: 0.08,
       })
     );
 
-    // 1. Intertwined Double-Helix ("The Thread of Life")
-    const helixGroup = new THREE.Group();
-    helixGroup.rotation.z = -0.24;
-    stage.add(helixGroup);
-
-    const turns = 2.4;
-    const steps = 110;
-    const heightSpan = 4.2;
-    const helixRadius = 0.92;
-    const strandA = [];
-    const strandB = [];
-
-    for (let i = 0; i <= steps; i += 1) {
-      const u = i / steps;
-      const angle = u * Math.PI * 2 * turns;
-      const y = (u - 0.5) * heightSpan;
-      strandA.push(new THREE.Vector3(Math.cos(angle) * helixRadius, y, Math.sin(angle) * helixRadius));
-      strandB.push(new THREE.Vector3(Math.cos(angle + Math.PI) * helixRadius, y, Math.sin(angle + Math.PI) * helixRadius));
-    }
-
-    const curveA = new THREE.CatmullRomCurve3(strandA);
-    const curveB = new THREE.CatmullRomCurve3(strandB);
-    helixGroup.add(new THREE.Mesh(track(new THREE.TubeGeometry(curveA, 120, 0.055, 12, false)), goldMat));
-    helixGroup.add(new THREE.Mesh(track(new THREE.TubeGeometry(curveB, 120, 0.055, 12, false)), emeraldMat));
-
-    // Glowing golden connecting rungs & nodes
-    const rungCount = 16;
-    const nodeGeo = track(new THREE.SphereGeometry(0.065, 14, 14));
-    for (let r = 1; r < rungCount; r += 1) {
-      const u = r / rungCount;
-      const pA = curveA.getPointAt(u);
-      const pB = curveB.getPointAt(u);
-      const rungCurve = new THREE.LineCurve3(pA, pB);
-      helixGroup.add(new THREE.Mesh(track(new THREE.TubeGeometry(rungCurve, 4, 0.016, 6, false)), rungMat));
-
-      const nA = new THREE.Mesh(nodeGeo, goldMat);
-      nA.position.copy(pA);
-      helixGroup.add(nA);
-
-      const nB = new THREE.Mesh(nodeGeo, emeraldMat);
-      nB.position.copy(pB);
-      helixGroup.add(nB);
-    }
-
-    // 2. Outer Faceted Crystal Lattice
-    const latticeGeo = track(new THREE.IcosahedronGeometry(2.25, 1));
-    const latticeMat = track(
-      new THREE.MeshBasicMaterial({
-        color: 0xc1a477,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.18,
-      })
-    );
-    const lattice = new THREE.Mesh(latticeGeo, latticeMat);
-    stage.add(lattice);
-
-    // 3. Three Counter-Rotating Orbital Rings
-    const rings = [];
-    const ringDefs = [
-      { r: 2.05, tube: 0.012, color: 0xe6c37b, op: 0.55, rx: 1.1, ry: 0.3 },
-      { r: 2.45, tube: 0.01, color: 0x1b9e77, op: 0.45, rx: -0.9, ry: 0.6 },
-      { r: 2.8, tube: 0.008, color: 0x0b4f6c, op: 0.35, rx: 0.4, ry: -0.8 },
+    // 1. Sculpted Brass Pedestal & Bowl (LatheGeometry)
+    const lathePts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(1.05, 0.0),
+      new THREE.Vector2(1.02, 0.09),
+      new THREE.Vector2(0.72, 0.18),
+      new THREE.Vector2(0.32, 0.32),
+      new THREE.Vector2(0.26, 0.56),
+      new THREE.Vector2(0.45, 0.68),
+      new THREE.Vector2(1.18, 0.88),
+      new THREE.Vector2(1.36, 1.12),
+      new THREE.Vector2(1.26, 1.16),
+      new THREE.Vector2(1.04, 0.96),
+      new THREE.Vector2(0.0, 0.84),
     ];
-    ringDefs.forEach((cfg) => {
-      const mesh = new THREE.Mesh(
-        track(new THREE.TorusGeometry(cfg.r, cfg.tube, 12, 128)),
-        track(new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: cfg.op }))
-      );
-      mesh.rotation.set(cfg.rx, cfg.ry, 0);
-      stage.add(mesh);
-      rings.push(mesh);
-    });
+    const diyaGeo = track(new THREE.LatheGeometry(lathePts, 64));
+    const diyaMesh = new THREE.Mesh(diyaGeo, brassMat);
+    stage.add(diyaMesh);
 
-    // 4. Floating Golden & Emerald Particles
-    const pCount = 260;
-    const pPos = new Float32Array(pCount * 3);
-    const pCol = new Float32Array(pCount * 3);
-    const cGold = new THREE.Color(0xf5dc93);
-    const cEmerald = new THREE.Color(0x34d399);
-    for (let i = 0; i < pCount; i += 1) {
-      const rad = 1.4 + Math.random() * 4.2;
-      const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 5.6;
-      pPos[i * 3] = Math.cos(theta) * rad;
-      pPos[i * 3 + 1] = y;
-      pPos[i * 3 + 2] = Math.sin(theta) * rad * 0.75;
-      const c = i % 2 === 0 ? cGold : cEmerald;
-      pCol[i * 3] = c.r;
-      pCol[i * 3 + 1] = c.g;
-      pCol[i * 3 + 2] = c.b;
+    // Subtle brass rim ring
+    const rimRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(1.31, 0.035, 14, 64)),
+      darkBrassMat
+    );
+    rimRing.rotation.x = Math.PI / 2;
+    rimRing.position.y = 1.13;
+    stage.add(rimRing);
+
+    // 2. Sculpted Brass Lotus Petals around the pedestal
+    const petalShape = new THREE.Shape();
+    petalShape.moveTo(0, 0);
+    petalShape.quadraticCurveTo(0.24, 0.22, 0.16, 0.54);
+    petalShape.quadraticCurveTo(0, 0.72, 0, 0.76);
+    petalShape.quadraticCurveTo(0, 0.72, -0.16, 0.54);
+    petalShape.quadraticCurveTo(-0.24, 0.22, 0, 0);
+    const petalGeo = track(
+      new THREE.ExtrudeGeometry(petalShape, {
+        depth: 0.035,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+      })
+    );
+
+    const petalCount = 12;
+    for (let i = 0; i < petalCount; i += 1) {
+      const angle = (i / petalCount) * Math.PI * 2;
+      const petal = new THREE.Mesh(petalGeo, i % 2 === 0 ? brassMat : darkBrassMat);
+      petal.position.set(Math.cos(angle) * 0.76, 0.14, Math.sin(angle) * 0.76);
+      petal.rotation.y = -angle + Math.PI / 2;
+      petal.rotation.x = -0.82;
+      stage.add(petal);
     }
-    const pGeo = track(new THREE.BufferGeometry());
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-    const pMat = track(
-      new THREE.PointsMaterial({
-        size: 0.065,
-        vertexColors: true,
+
+    // 3. Glowing Golden Oil Pool inside the Diya
+    const oilPool = new THREE.Mesh(
+      track(new THREE.CircleGeometry(1.06, 48)),
+      oilMat
+    );
+    oilPool.rotation.x = -Math.PI / 2;
+    oilPool.position.y = 0.96;
+    stage.add(oilPool);
+
+    // Cotton Wick
+    const wick = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.035, 0.05, 0.26, 12)),
+      track(new THREE.MeshStandardMaterial({ color: 0xf5ecd7, roughness: 0.9 }))
+    );
+    wick.position.set(0.32, 1.06, 0.18);
+    wick.rotation.z = -0.25;
+    stage.add(wick);
+
+    // 4. Realistic 3D Flickering Flame (Outer Saffron + Inner White-Gold Core)
+    const flameGroup = new THREE.Group();
+    flameGroup.position.set(0.36, 1.18, 0.18);
+    stage.add(flameGroup);
+
+    const outerFlameGeo = track(new THREE.SphereGeometry(0.16, 24, 24));
+    outerFlameGeo.scale(0.82, 2.15, 0.82);
+    const outerFlameMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xff8c1a,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.86,
+      })
+    );
+    const outerFlame = new THREE.Mesh(outerFlameGeo, outerFlameMat);
+    outerFlame.position.y = 0.22;
+    flameGroup.add(outerFlame);
+
+    const innerFlameGeo = track(new THREE.SphereGeometry(0.085, 20, 20));
+    innerFlameGeo.scale(0.75, 1.9, 0.75);
+    const innerFlameMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xfff3b0,
+        transparent: true,
+        opacity: 0.96,
+      })
+    );
+    const innerFlame = new THREE.Mesh(innerFlameGeo, innerFlameMat);
+    innerFlame.position.y = 0.16;
+    flameGroup.add(innerFlame);
+
+    // 5. Sacred Mandala Halo Ring behind the Diya
+    const mandalaRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(2.05, 0.015, 12, 120)),
+      track(new THREE.MeshBasicMaterial({ color: 0xd4a017, transparent: true, opacity: 0.35 }))
+    );
+    mandalaRing.position.set(0, 1.1, -0.8);
+    stage.add(mandalaRing);
+
+    // 6. Rising Warm Golden Embers
+    const emberCount = 80;
+    const emberPos = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i += 1) {
+      emberPos[i * 3] = (Math.random() - 0.5) * 2.4;
+      emberPos[i * 3 + 1] = 0.8 + Math.random() * 2.8;
+      emberPos[i * 3 + 2] = (Math.random() - 0.5) * 1.6;
+    }
+    const emberGeo = track(new THREE.BufferGeometry());
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    const emberMat = track(
+      new THREE.PointsMaterial({
+        color: 0xf7d070,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.75,
         depthWrite: false,
       })
     );
-    const particles = new THREE.Points(pGeo, pMat);
-    stage.add(particles);
+    const embers = new THREE.Points(emberGeo, emberMat);
+    stage.add(embers);
 
-    // Interactive pointer & scroll parallax
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-    let scrollTarget = 0;
-    let scrollCur = 0;
-
     const onPointerMove = (e) => {
       const w = Math.max(window.innerWidth, 1);
       const h = Math.max(window.innerHeight, 1);
       pointer.tx = (e.clientX / w - 0.5) * 2;
       pointer.ty = (e.clientY / h - 0.5) * 2;
     };
-    const onScroll = () => {
-      scrollTarget = Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1.5);
-    };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
 
     const onResize = () => {
       const w = host.clientWidth || window.innerWidth;
@@ -238,19 +261,19 @@ export default function Hero3D() {
     const drawFrame = (t) => {
       pointer.x += (pointer.tx - pointer.x) * 0.05;
       pointer.y += (pointer.ty - pointer.y) * 0.05;
-      scrollCur += (scrollTarget - scrollCur) * 0.06;
 
-      helixGroup.rotation.y = t * 0.35 + pointer.x * 0.4;
-      lattice.rotation.y = -t * 0.08 - pointer.x * 0.15;
-      lattice.rotation.x = t * 0.05 + pointer.y * 0.12;
+      // Gentle brass diya rotation & pointer parallax
+      stage.rotation.y = Math.sin(t * 0.35) * 0.25 + pointer.x * 0.32;
+      stage.rotation.x = pointer.y * 0.1;
 
-      rings[0].rotation.z = t * 0.18;
-      rings[1].rotation.z = -t * 0.14;
-      rings[2].rotation.z = t * 0.1;
+      // Natural flame flicker
+      const flicker = 1 + Math.sin(t * 11) * 0.06 + Math.cos(t * 17) * 0.04;
+      flameGroup.scale.set(1 / Math.sqrt(flicker), flicker, 1 / Math.sqrt(flicker));
+      flameGroup.rotation.z = Math.sin(t * 7) * 0.05;
+      flameLight.intensity = 2.9 + Math.sin(t * 12) * 0.45;
 
-      particles.rotation.y = -t * 0.06;
-      stage.position.y = (window.innerWidth < 760 ? 1.15 : -0.05) + Math.sin(t * 0.9) * 0.1 - scrollCur * 0.5;
-      stage.rotation.x = pointer.y * 0.16 + scrollCur * 0.2;
+      mandalaRing.rotation.z = t * 0.12;
+      embers.rotation.y = t * 0.08;
 
       renderer.render(scene, camera);
     };
@@ -264,7 +287,6 @@ export default function Hero3D() {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       disposables.forEach((d) => d?.dispose?.());
       renderer.dispose();
