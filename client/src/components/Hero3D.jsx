@@ -2,20 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 const SCENES = [
   {
-    src: 'https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Traditional Indian brass diya lamp glowing warmly',
+    src: '/hero-diya.jpg',
+    alt: 'Traditional Indian brass diya lamp glowing warmly with jasmine flowers',
   },
   {
-    src: 'https://images.unsplash.com/photo-1545389336-cf090694435e?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Serene Indian yoga and meditation at sunrise',
-  },
-  {
-    src: 'https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Sacred blooming lotus flower in calm water',
-  },
-  {
-    src: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Traditional Ayurvedic herbs and natural healing',
+    src: '/hero-lotus.jpg',
+    alt: 'Sacred blooming lotus flower on calm emerald water at sunrise',
   },
 ];
 
