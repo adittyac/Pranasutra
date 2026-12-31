@@ -340,17 +340,5 @@ export default function ThreadOfExistenceBg() {
     };
   }, []);
 
-  return (
-    <div
-      ref={containerRef}
-      aria-hidden="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: -1,
-        pointerEvents: 'none',
-        overflow: 'hidden',
-      }}
-    />
-  );
+  return <div ref={containerRef} className="gl thread-hero" aria-hidden="true" style={{ zIndex: 1, pointerEvents: 'none' }} />;
 }
