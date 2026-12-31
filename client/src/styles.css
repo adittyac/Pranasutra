@@ -130,6 +130,7 @@ a{color:inherit}
   position:relative;min-height:min(82svh,700px);display:flex;align-items:center;
   background:var(--bg);border-bottom:1px solid var(--bd);overflow:hidden;
 }
+@keyframes mandalaSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .gl{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
 .gl:active{cursor:grabbing}
 .thread-hero{

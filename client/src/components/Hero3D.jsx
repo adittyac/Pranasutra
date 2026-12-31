@@ -44,7 +44,39 @@ export default function Hero3D() {
   }, []);
 
   return (
-    <div className="gl thread-hero" aria-hidden="true" style={{ zIndex: 1, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '5vw' }}>
+    <div className="gl thread-hero" aria-hidden="true" style={{ zIndex: 1, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '5vw', overflow: 'hidden' }}>
+      {/* Intricate Indian Mandala Art */}
+      <svg
+        viewBox="0 0 400 400"
+        style={{
+          position: 'absolute',
+          right: '2vw',
+          width: 'min(620px, 60vw)',
+          height: 'min(620px, 60vw)',
+          opacity: 0.24,
+          animation: 'mandalaSpin 90s linear infinite',
+          pointerEvents: 'none',
+        }}
+      >
+        <g fill="none" stroke="#C1A477" strokeWidth="1.2">
+          <circle cx="200" cy="200" r="190" strokeDasharray="4 4" />
+          <circle cx="200" cy="200" r="172" />
+          <circle cx="200" cy="200" r="145" stroke="#1B9E77" />
+          <circle cx="200" cy="200" r="112" />
+          <circle cx="200" cy="200" r="78" stroke="#1B9E77" />
+          <circle cx="200" cy="200" r="44" />
+          {Array.from({ length: 16 }).map((_, i) => (
+            <g key={i} transform={`rotate(${i * 22.5} 200 200)`}>
+              <path d="M200 10 Q218 48 200 86 Q182 48 200 10 Z" stroke="#C1A477" />
+              <path d="M200 55 Q214 95 200 130 Q186 95 200 55 Z" stroke="#1B9E77" />
+              <circle cx="200" cy="24" r="3" fill="#C1A477" />
+            </g>
+          ))}
+          {Array.from({ length: 8 }).map((_, i) => (
+            <rect key={i} x="115" y="115" width="170" height="170" transform={`rotate(${i * 45} 200 200)`} stroke="#C1A477" strokeOpacity="0.65" />
+          ))}
+        </g>
+      </svg>
       <div
         ref={frameRef}
         style={{
