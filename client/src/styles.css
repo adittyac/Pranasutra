@@ -134,10 +134,17 @@ a{color:inherit}
 .gl:active{cursor:grabbing}
 .thread-hero{
   pointer-events:none;
-  background:radial-gradient(circle at 72% 48%,rgba(27,158,119,.16) 0%,rgba(212,160,23,.09) 28%,rgba(11,79,108,.04) 55%,transparent 78%);
+  background-color:transparent;
+  background-image:
+    radial-gradient(circle at 74% 48%,rgba(27,158,119,.14) 0%,rgba(212,160,23,.11) 28%,rgba(11,79,108,.05) 55%,transparent 78%),
+    radial-gradient(circle at 18% 22%,rgba(212,160,23,.09) 0%,transparent 42%),
+    repeating-radial-gradient(circle at 74% 48%,rgba(212,160,23,.06) 0px,rgba(212,160,23,.06) 1px,transparent 1px,transparent 38px);
 }
 :root[data-theme="dark"] .thread-hero{
-  background:radial-gradient(circle at 72% 48%,rgba(27,158,119,.24) 0%,rgba(212,160,23,.12) 30%,rgba(9,23,29,.2) 60%,transparent 82%);
+  background-image:
+    radial-gradient(circle at 74% 48%,rgba(38,56,43,.45) 0%,rgba(193,164,119,.12) 32%,rgba(16,27,22,.15) 62%,transparent 84%),
+    radial-gradient(circle at 18% 22%,rgba(193,164,119,.08) 0%,transparent 42%),
+    repeating-radial-gradient(circle at 74% 48%,rgba(193,164,119,.07) 0px,rgba(193,164,119,.07) 1px,transparent 1px,transparent 38px);
 }
 .heroin{position:relative;z-index:2;width:100%;padding-top:96px;padding-bottom:48px;pointer-events:none}
 .hero-copy{max-width:520px}
